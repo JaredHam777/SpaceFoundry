@@ -3,10 +3,13 @@ import { OrbitClock } from "./core/OrbitClock.js";
 import { Input } from "./core/Input.js";
 import { Resources } from "./sim/Resources.js";
 import { HUD } from "./ui/HUD.js";
+import { BuildMenu } from "./ui/BuildMenu.js";
 import { createSkybox } from "./world/Skybox.js";
 import { createEarth } from "./world/Earth.js";
 import { createStation } from "./world/Station.js";
 import { PlayerCore } from "./player/PlayerCore.js";
+import { BuildSystem } from "./build/BuildSystem.js";
+import { getBuildable } from "./build/Buildables.js";
 
 const canvas = document.getElementById("app");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -30,7 +33,7 @@ scene.add(sun);
 scene.add(new THREE.AmbientLight(0x223344, 0.6));
 
 const earth = createEarth(2000);
-earth.position.set(0, -2000 - 460, 0); // hangs below the station, low orbit feel
+earth.position.set(0, -2000 - 460, 0);
 scene.add(earth);
 
 const station = createStation();
@@ -46,6 +49,19 @@ const resources = new Resources();
 const input = new Input();
 const hud = new HUD();
 
+// Build system.
+const world = { station, sockets: station.userData.sockets };
+const build = new BuildSystem(scene, camera, renderer, world);
+
+const buildHint = document.getElementById("build-hint");
+const buildMenu = new BuildMenu((id) => {
+  const def = build.select(id);
+  hud.setPrompt("");
+  buildHint.classList.remove("hidden");
+  buildHint.innerHTML = "<b>LMB</b> place &nbsp; <b>Scroll</b> rotate &nbsp; <b>Esc</b> cancel" +
+    (def.twoClick ? " &nbsp; <i>two clicks for a tube</i>" : "");
+});
+
 let firstPerson = true;
 camera.rotation.order = "YXZ";
 
@@ -56,9 +72,22 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+// --- Mouse ---
+canvas.addEventListener("mousedown", (e) => {
+  if (build.active) {
+    if (e.button === 0) build.commit();
+    else if (e.button === 2) build.clear();
+    else if (e.button === 1) build.rotate(1);
+    return;
+  }
+});
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("wheel", (e) => {
+  if (build.active) build.rotate(e.deltaY > 0 ? 1 : -1);
+}, { passive: true });
+
 // --- Loop ---
 const clock = new THREE.Clock();
-const _camDir = new THREE.Vector3();
 
 function frame() {
   requestAnimationFrame(frame);
@@ -67,7 +96,6 @@ function frame() {
   orbit.update(dt);
   resources.update(dt, orbit);
 
-  // Sun.
   sun.position.copy(orbit.sunDir).multiplyScalar(500);
   sun.target.position.set(0, 0, 0);
   sun.target.updateMatrixWorld();
@@ -75,8 +103,12 @@ function frame() {
 
   // Player.
   if (input.justPressed("KeyV")) firstPerson = !firstPerson;
-  if (input.justPressed("KeyR")) player.reset();
-  player.update(dt, firstPerson ? input.intent : { forward: 0, strafe: 0, up: 0, roll: 0, pitch: 0, yaw: 0 });
+  if (input.justPressed("KeyR") && !build.active) player.reset();
+  if (input.justPressed("KeyB")) buildMenu.toggle();
+  player.update(dt, input.intent);
+
+  // Build.
+  if (build.active) build.update();
 
   // Camera.
   if (firstPerson) {
@@ -99,18 +131,30 @@ function frame() {
 function updateHud() {
   hud.update(resources, orbit);
 
-  // Context-sensitive prompts (first pass).
-  const distToCore = camera.position.distanceTo(player.group.position);
-  const stationCenter = new THREE.Vector3(0, 0, 0);
-  const distStation = camera.position.distanceTo(stationCenter);
+  if (build.active) {
+    const def = getBuildable(build.currentId);
+    const state = build.result.state;
+    const label = state === "valid" ? "VALID" : state === "soft" ? "SOFT CLEARANCE" : "BLOCKED";
+    buildMenu.setInfo("PLACING " + def.name.toUpperCase() + "  //  " + label + "  //  " + fmtCost(def.cost), state !== "invalid");
+    hud.setContext("");
+    hud.setPrompt("");
+    return;
+  }
 
+  buildHint.classList.add("hidden");
+
+  const distStation = camera.position.distanceTo(new THREE.Vector3(0, 0, 0));
   if (distStation < 30) {
     hud.setContext("DOCKED WITH HABITAT TUBE // SOCKETS: " + station.userData.sockets.length + " AVAILABLE");
-    hud.setPrompt(distStation < 8 ? "[E] INSPECT HULL" : "");
+    hud.setPrompt(distStation < 8 ? "[B] OPEN BUILD MENU" : "");
   } else {
     hud.setContext("");
     hud.setPrompt("");
   }
+}
+
+function fmtCost(cost) {
+  return Object.entries(cost).map(([k, v]) => v + " " + k).join(", ");
 }
 
 frame();

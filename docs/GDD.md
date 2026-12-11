@@ -188,3 +188,59 @@ Context-sensitive and diegetic where possible, framed as the AI's own readout.
 4. First asteroid run. Dispatch a ship, watch a transfer arc, mine, return, refine, sell.
 5. Art pass. Concept images, Blender hero models, textures and shaders, skybox.
 
+
+## 12. Placement and layout (Satisfactory-modeled, locked v0.3)
+
+Placement is grid-snapped for everything, tubes included. Satisfactory is the explicit
+reference for the look and feel of every placement interaction. The vocabulary below is what
+we build against.
+
+### 12.1 Core vocabulary
+
+- **Buildable.** Anything placeable: a module, a machine, a tube, a power cable.
+- **Hologram.** A translucent ghost of the buildable, shown at the cursor's snapped location
+  before it exists. This is the signature Satisfactory look.
+- **Hologram color.** Blue is a valid placement. Red is a hard conflict (it overlaps something
+  that cannot be overlapped). Yellow is a soft conflict (it overlaps something non-blocking,
+  which is allowed but flagged). Colors are player-customizable in settings.
+- **Snapping.** Holograms snap to grid cells and to existing snap points (module sockets, machine
+  ports). Snapping inputs to outputs is the whole point.
+- **Guidelines.** Green lines drawn from the hologram's ports to nearby compatible ports while
+  the guideline key is held. A solid line shows side alignment, a gradient line shows an
+  input-to-output alignment.
+- **Rotation.** Scroll wheel rotates in 45 degree steps by default, 90 degrees when snapped to
+  the grid. Hold the fine modifier for 10 degree steps.
+- **Quick switch.** Cycles between variants of the current buildable (tube marks, module sizes).
+- **Zoop.** Drag to lay several in a line, up to a cap, one dimension at a time. Structural
+  buildables only (hull panels, tubes, walls), never machines.
+- **Multi-click buildables.** Some things take two clicks. The first confirms the start point,
+  the second confirms the end or the height. Tubes, cables, and poles work this way.
+- **Nudge mode.** Locks the hologram in place so it can be inspected and moved in fixed steps
+  without re-aiming.
+- **Dismantle.** Aim at something built and remove it. Returns 100 percent of the materials. A
+  filter restricts dismantling to one buildable type. Mass dismantle grabs many at once.
+
+### 12.2 Adaptation to an orbital station
+
+- **Modules** snap to anchor rings on the station hull. The seed tube has end anchors (to extend
+  along the axis) and circumferential side anchors (to bolt on radial modules).
+- **Machines** snap to wall sockets inside or outside a module.
+- **Tubes and cables** are multi-click routes on the grid, click a source port then a
+  destination port, with grid-snapped supports along the run.
+- **Power** is either unified with the tube network or a separate cable network. Open question.
+
+### 12.3 The build menu
+
+Opened with a key, organized into category tabs (Structure, Power, Production, Logistics,
+Cargo). Buildables can be bound to a hotbar. A quick search filters by name.
+
+### 12.4 What "every visual detail" means for us
+
+- Ghost holograms with visible edges and faint scanlines, tinted by validity.
+- Snap point markers that light up when the hologram is near.
+- Green guideline beams to compatible ports.
+- A build menu with icons and a cost readout.
+- A remaining-cost readout that turns red for anything the station cannot currently afford.
+- A dismantle highlight that shows the exact refund before confirming.
+
+

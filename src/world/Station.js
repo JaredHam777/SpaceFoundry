@@ -84,14 +84,17 @@ export function createStation() {
     new THREE.Vector3(tubeLength / 2 + 2, tubeRadius + 1, tubeRadius + 1)
   );
 
-  // Wall sockets where machines will later snap.
+  // Wall sockets where machines and tubes snap. Each has a position and an
+  // outward normal so tubes can route from the hull surface.
   group.userData.sockets = [];
   for (let i = -1; i <= 1; i++) {
     for (const ang of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
       const x = i * (tubeLength / 3);
-      const y = Math.sin(ang) * (tubeRadius - 0.3);
-      const z = Math.cos(ang) * (tubeRadius - 0.3);
-      group.userData.sockets.push(new THREE.Vector3(x, y - (ang > Math.PI ? 0 : 0), z));
+      const ny = Math.sin(ang);
+      const nz = Math.cos(ang);
+      const position = new THREE.Vector3(x, ny * (tubeRadius + 0.15), nz * (tubeRadius + 0.15));
+      const normal = new THREE.Vector3(0, ny, nz).normalize();
+      group.userData.sockets.push({ position, normal });
     }
   }
 
