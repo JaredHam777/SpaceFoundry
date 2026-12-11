@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbital Foundry</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="app"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="hud-top-left" class="panel">
+      <div class="hud-title">ORBITAL FOUNDRY</div>
+      <div class="hud-sub">AI CORE // BOOT STATE: MINIMAL</div>
+    </div>
+
+    <div id="hud-top-right" class="panel">
+      <div class="row"><span class="k">ORBIT</span><span class="v" id="hud-orbit">0%</span></div>
+      <div class="row"><span class="k">SUN</span><span class="v" id="hud-sun">--</span></div>
+      <div class="row"><span class="k">SOLAR</span><span class="v" id="hud-solar">0 W</span></div>
+    </div>
+
+    <div id="hud-bottom-left" class="panel">
+      <div class="row"><span class="k">BATTERY</span><span class="v" id="hud-battery">0 J</span></div>
+      <div class="bar"><div class="fill" id="hud-battery-fill"></div></div>
+      <div class="row"><span class="k">WATER</span><span class="v" id="hud-water">0 kg</span></div>
+      <div class="row"><span class="k">FUEL</span><span class="v" id="hud-fuel">0 kg</span></div>
+      <div class="row"><span class="k">CREDITS</span><span class="v" id="hud-money">0 cr</span></div>
+    </div>
+
+    <div id="hud-bottom-right" class="panel">
+      <div class="row"><span class="k">ORE</span><span class="v" id="hud-ore">0 kg</span></div>
+      <div class="row"><span class="k">ALUMINUM</span><span class="v" id="hud-aluminum">0 kg</span></div>
+      <div class="row"><span class="k">IRON</span><span class="v" id="hud-iron">0 kg</span></div>
+      <div class="row"><span class="k">STEEL</span><span class="v" id="hud-steel">0 kg</span></div>
+    </div>
+
+    <div id="hud-context" class="panel hidden"></div>
+    <div id="hud-prompt" class="hidden"></div>
+
+    <div id="hud-help" class="panel">
+      <span><b>V</b> toggle first / third person</span>
+      <span><b>WASD</b> thrust</span>
+      <span><b>Space/Ctrl</b> up / down</span>
+      <span><b>Q/E</b> roll</span>
+      <span><b>R</b> reset core</span>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
+

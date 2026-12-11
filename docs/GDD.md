@@ -1,0 +1,190 @@
+# Orbital Foundry — Game Design Doc (living)
+
+Working title. A space station builder where the player *is* the onboard AI, growing from a
+bare floating drone into the intelligence running a whole orbital industry.
+
+Status: draft v0.2, core mechanics locking in.
+Repo: C:\Users\jgh19\Documents\ChatGPT\Space Station
+Engine: three.js (browser). Art path: concept images -> Blender -> shaders/textures.
+
+---
+
+## 0. Locked decisions (v0.2)
+
+- **Camera.** Toggleable first person (from the AI core body) and third person. Other views
+  (tactical builder, full-station management) are progression unlocks, not day-one features.
+- **Time.** One full orbit of Earth takes 20 real minutes. Light and shadow cycle with it, so
+  solar input rises and falls across the orbit.
+- **Flight model.** Command and watch. You dispatch a ship or drone, it flies a realistic
+  transfer trajectory (a believable curve, not free-flight Newtonian control), and takes a few
+  minutes to reach the asteroid and a few to return. No piloting skill required.
+- **Failure.** None yet. Nothing kills a run. Under-powering slows or stalls systems instead of
+  destroying them. This keeps the early sim forgiving while we tune the economy.
+- **No life support.** The player is a robot, so oxygen is not a survival resource. Oxygen
+  survives only as a chemistry input (oxidizer for fuel). Water is coolant and feedstock.
+- **Crew.** None aboard. Earth (the surface) is the counterparty. Import and export is a basic
+  buy/sell trade system, no missions required (contracts can come later).
+- **HUD.** Required from the start. Context-sensitive prompts: when placing a module or machine,
+  when within interact distance of something, when a resource line is selected. Think of it as
+  the AI surfacing "here is what you can do right now."
+- **Materials ladder.** v0.1 ladder accepted as-is for now, to be iterated.
+- **Hard problems to design carefully.** The progression system, and machinery
+  placement/layout/interface. These get their own design passes.
+
+---
+
+## 1. Premise
+
+You boot up as a minimal station AI, a small floating core with only enough capability to keep
+one habitat tube alive. Earth is below, reachable, and paying for what you can send down.
+Asteroids are near, rich, and worth the trip. Between those two facts is the entire game.
+
+The fantasy is *agency through capability*. Every system you build is a sense or a limb you did
+not have before. Power gives you reach. A refinery gives you materials. A launch module gives you
+a fist that can touch a rock and bring something back.
+
+## 2. Design pillars
+
+1. The AI *is* the camera. You have no avatar other than your core body and the station you
+   inhabit. Upgrades change how the world feels to perceive and control.
+2. Real-ish numbers that stay legible. Watts and joules are the spine of the sim, but the UI
+   always shows "this drill wants 40 kW and your battery covers 3 minutes of it."
+3. Tubes and walls. Production is physical. Machines mount to walls, goods move through colored
+   pipe networks, and layouts are part of the puzzle.
+4. Orbit is a resource, not a backdrop. Day/night, sunlight angle, and the trip down and back are
+   lever points. 20 minutes per orbit sets the rhythm.
+5. Everything is improvised and iterable. We build systems we can retune without a rewrite.
+
+## 3. Core loop (first pass)
+
+Sense -> Decide -> Build -> Automate -> Ship -> Expand.
+
+- **Sense.** Read the dashboard. Power, water, fuel, stock, and what Earth is buying.
+- **Decide.** What the station is short on, and what is worth selling this cycle.
+- **Build / Mine.** Build modules, mount machines, or dispatch a ship to a rock.
+- **Automate.** Route tubes so the low-level work runs itself.
+- **Ship.** Sell refined goods to Earth, buy modules and parts you cannot yet make.
+- **Expand.** Reinvest into the next capability, which unlocks the next rock and recipe.
+
+## 4. Resources
+
+### 4.1 Energy
+
+| Quantity | Unit | Notes |
+| --- | --- | --- |
+| Power (flow) | watt (W) | Instantaneous draw or generation. Sum of all producers and consumers. |
+| Energy (stored) | joule (J) | Battery capacity and charge. Watts x seconds = joules. |
+
+Power is the throttle on the whole station. Solar output scales with the orbit's sunlight angle,
+so the 20-minute orbit directly drives how much the station can do. Generators and batteries are
+separate modules. Machines hold a duty cycle, so an under-powered station runs slower rather than
+dying outright.
+
+### 4.2 Other resources
+
+- **Water.** Coolant and chemistry feedstock (electrolysis splits it into hydrogen and oxygen).
+- **Oxygen.** Chemistry only, as an oxidizer for fuel. Not a life-support resource.
+- **Fuel.** Typed by engine family (see 6). A tank holds one fuel type, pipes move it.
+- **Money.** Earned by selling to Earth, spent importing modules and parts.
+
+### 4.3 Materials and progression (proposed ladder)
+
+| Tier | Materials | Made by | Unlocks |
+| --- | --- | --- | --- |
+| T0 | Regolith / raw ore | Mining an asteroid | Feedstock |
+| T1 | Aluminum, Iron | Smelter | Structural parts, basic machines |
+| T2 | Steel | Alloy furnace (iron + carbon) | Pressure vessels, drills, rails |
+| T3 | Glass, Silicon | Kiln / refinement | Windows, solar cells, electronics |
+| T4 | Composites, Titanium, Electronics | Advanced fab | Deep-space gear, better engines |
+
+Rationale: aluminum and iron as the first two gives a real split (light structural metal vs dense
+cheap metal) instead of a single "metal" number, and steel is the first *made* alloy, which
+teaches the refine loop.
+
+## 5. Station structure
+
+The seed station is a single habitat tube with glass at both ends and a barely-there power source.
+Your core body floats inside. Everything else is bolted on.
+
+- **Modules** are hull units snapped to the tube or to each other (habitat, power, storage,
+  refinery, cargo/import, comms, greenhouse).
+- **Machines** mount to module interior or exterior walls and convert goods (drill, smelter,
+  electrolyzer, assembler).
+- **Networks** carry goods between machines. Colored tubes for solids, fluids, and gas, plus
+  separate power cabling.
+- **Import/export** runs through a cargo module that talks to Earth. Surface to orbit brings
+  modules and parts up. Orbit to surface sends finished goods down for money.
+
+## 6. Engines and fuel
+
+Proposed families, each with a tradeoff so fuel type matters.
+
+| Engine | Fuel | Strength | Cost |
+| --- | --- | --- | --- |
+| Chemical | Methane and LOX, or hydrazine | High thrust, cheap tech | Thirsty, heavy tanks |
+| Ion | Xenon plus lots of power | Efficient, long trips | Weak thrust, power-hungry |
+| Nuclear | Enriched fuel | Thrust and efficiency | Late, expensive, risky |
+
+Fuel choice then flows back into station design (an electrolyzer and tank farm for methane, or a
+big reactor for ion). v1 likely ships chemical only, with ion as the first upgrade.
+
+## 7. The AI body (the player's avatar)
+
+Start state: a small floating core, slow, one manipulator, limited vision. It must physically
+travel inside or between modules to interact, or act through installed hardware.
+
+Upgrade axes:
+- **Perception.** More sensors reveal more of the sim (thermal view, ore scanning, deep
+  telemetry) and extend control range. Unlocks the tactical and management views.
+- **Mobility.** Thrusters, manipulators, tether, the ability to leave the station to service the
+  hull or a docked ship.
+- **Compute.** Runs more automation lines at once, better auto-routing, idle optimization.
+- **Body.** The core grows from a simple drone into a distributed intelligence across the
+  station, less "I must be there" and more "the station is me."
+
+## 8. The HUD
+
+Context-sensitive and diegetic where possible, framed as the AI's own readout.
+
+- **Idle state.** Power in/out, battery state, water, fuel, money, and current stock.
+- **Placement mode.** Ghost preview of the module or machine, valid/invalid tint, snap points,
+  and the cost plus power draw of what is about to be placed.
+- **Interact state.** When the core is near something actionable, a prompt appears for what the
+  action is and its hotkey.
+- **Resource line selected.** Flow rate, contents, and where it goes.
+- **Orbit state.** Time to next sunrise or sunset, and current solar yield.
+
+## 9. Open questions (round 2, to settle with the player)
+
+1. **Progression spine.** Is progression mainly tech (recipes and unlocks bought with money) or
+   mainly infrastructure (you can only do what you have physically built)? Likely both, but which
+   is the primary driver the player feels?
+2. **Placement and layout.** Grid-snapped on fixed wall sockets, or freeform with a physical
+   clearance rule for tubes? How much of a layout puzzle do we want?
+3. **Interfaces.** Per-machine panel that pops up on interact, a station-wide control screen, or
+   a node graph editor for routing?
+4. **Asteroid richness.** One rock at a time (single target, simple), or a belt with choices of
+   composition and distance?
+5. **Economy pressure.** Is money a slow drip that forces choices, or generous so the player can
+   mostly build what they want?
+6. **Ship count.** One reusable mining ship, or a fleet you dispatch in parallel?
+
+## 10. Visual and technical targets
+
+- Style: high realism, quality PBR shaders, physically motivated lighting.
+- Earth: low-orbit hero asset, high-res surface, atmosphere scattering, cloud layer.
+- Other planets and a Milky Way skybox at comparable quality.
+- Performance floor: 40 fps average, so aggressive LOD, impostors, and instanced geometry.
+- Pipeline: concept images -> Blender blockouts and hero models -> textures -> GLSL and three.js.
+
+## 11. Build order (proposed)
+
+1. Greybox. One tube, the core body, first/third person toggle, Earth as a sphere with a decent
+   shader and a 20-minute orbit.
+2. Resource sim. Power, energy, water, fuel ticking against the orbit. A HUD that reads like a
+   real console.
+3. Build system. Snap modules to the tube, mount one machine (a drill), one tube network, with
+   placement ghosts and context prompts.
+4. First asteroid run. Dispatch a ship, watch a transfer arc, mine, return, refine, sell.
+5. Art pass. Concept images, Blender hero models, textures and shaders, skybox.
+

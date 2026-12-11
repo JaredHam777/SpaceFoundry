@@ -1,0 +1,114 @@
+:root {
+  --fg: #bfe9ff;
+  --fg-dim: #6f9cb5;
+  --accent: #4fd6ff;
+  --warn: #ffcf6b;
+  --danger: #ff6b6b;
+  --panel-bg: rgba(6, 16, 26, 0.72);
+  --panel-border: rgba(90, 180, 220, 0.35);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--fg);
+  font-family: "SF Mono", "JetBrains Mono", "Consolas", ui-monospace, monospace;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.panel {
+  position: absolute;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.5), inset 0 0 18px rgba(40, 120, 160, 0.08);
+  text-transform: uppercase;
+}
+
+.hidden { display: none !important; }
+
+#hud-top-left { top: 14px; left: 14px; }
+.hud-title { color: var(--accent); font-weight: 700; letter-spacing: 0.18em; }
+.hud-sub { color: var(--fg-dim); margin-top: 3px; font-size: 10px; }
+
+#hud-top-right { top: 14px; right: 14px; min-width: 180px; }
+
+#hud-bottom-left { bottom: 14px; left: 14px; min-width: 220px; }
+#hud-bottom-right { bottom: 14px; right: 14px; min-width: 180px; }
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  line-height: 1.7;
+}
+.k { color: var(--fg-dim); }
+.v { color: var(--fg); }
+
+.bar {
+  height: 6px;
+  margin: 4px 0 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #1a7fa8, var(--accent));
+  transition: width 0.2s linear;
+}
+
+#hud-context {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, 120px);
+  min-width: 240px;
+  text-align: center;
+}
+
+#hud-prompt {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #eaf7ff;
+  text-shadow: 0 0 12px rgba(80, 200, 255, 0.8);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+#hud-help {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 18px;
+  font-size: 10px;
+  color: var(--fg-dim);
+}
+#hud-help b { color: var(--accent); }
+
