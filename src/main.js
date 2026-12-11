@@ -10,6 +10,7 @@ import { createStation } from "./world/Station.js";
 import { PlayerCore } from "./player/PlayerCore.js";
 import { BuildSystem } from "./build/BuildSystem.js";
 import { getBuildable } from "./build/Buildables.js";
+import { MachinePanel } from "./ui/MachinePanel.js";
 
 const canvas = document.getElementById("app");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -62,6 +63,20 @@ const buildMenu = new BuildMenu((id) => {
     (def.twoClick ? " &nbsp; <i>two clicks for a tube</i>" : "");
 });
 
+const machinePanel = new MachinePanel(() => {});
+
+/** Find a machine the core is close enough to interact with. */
+function nearestMachine() {
+  let best = null, bestD = 6;
+  for (const b of build.built) {
+    const def = getBuildable(b.userData.defId);
+    if (!def || def.kind !== "machine") continue;
+    const d = camera.position.distanceTo(b.position);
+    if (d < bestD) { bestD = d; best = b; }
+  }
+  return best;
+}
+
 let firstPerson = true;
 camera.rotation.order = "YXZ";
 
@@ -82,6 +97,15 @@ canvas.addEventListener("mousedown", (e) => {
   }
 });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (e.code === "KeyE" && !build.active) {
+    const m = nearestMachine();
+    if (m) machinePanel.show(m);
+  }
+  if (e.code === "Escape") {
+    if (machinePanel.open) machinePanel.close();
+  }
+});
 addEventListener("wheel", (e) => {
   if (build.active) build.rotate(e.deltaY > 0 ? 1 : -1);
 }, { passive: true });
@@ -94,7 +118,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
 
   orbit.update(dt);
-  resources.update(dt, orbit);
+  resources.update(dt, orbit, build.built);
 
   sun.position.copy(orbit.sunDir).multiplyScalar(500);
   sun.target.position.set(0, 0, 0);
@@ -109,6 +133,7 @@ function frame() {
 
   // Build.
   if (build.active) build.update();
+  machinePanel.update();
 
   // Camera.
   if (firstPerson) {
@@ -144,6 +169,13 @@ function updateHud() {
   buildHint.classList.add("hidden");
 
   const distStation = camera.position.distanceTo(new THREE.Vector3(0, 0, 0));
+  const near = nearestMachine();
+  if (near) {
+    const def = getBuildable(near.userData.defId);
+    hud.setPrompt("[E] INSPECT " + def.name.toUpperCase());
+    hud.setContext("MACHINE IN RANGE // " + near.userData.tag);
+    return;
+  }
   if (distStation < 30) {
     hud.setContext("DOCKED WITH HABITAT TUBE // SOCKETS: " + station.userData.sockets.length + " AVAILABLE");
     hud.setPrompt(distStation < 8 ? "[B] OPEN BUILD MENU" : "");
@@ -158,4 +190,30 @@ function fmtCost(cost) {
 }
 
 frame();
+
+// Dev hook for automated verification and debugging. Harmless in production.
+window.__OF__ = { build, station, player, orbit, resources, camera, machinePanel, buildMenu };
+
+// Self-test: ?selftest=1 auto-places machines on hull sockets so the placement
+// and machine-panel paths can be verified without manual aiming.
+if (new URLSearchParams(location.search).has("selftest")) {
+  const sockets = station.userData.sockets;
+  const place = (id, socket, rot) => {
+    build.select(id);
+    build.rotationSteps = rot || 0;
+    build.hologram.position.copy(socket.position);
+    build.hologram.userData.snappedPos = socket.position.clone();
+    build.hologram.userData.validity = "valid";
+    return build.commit();
+  };
+  const d = place("drill", sockets[0], 2);
+  const s = place("smelter", sockets[4], 0);
+  resources.ore = 40; // give the sim something to refine
+  if (s) machinePanel.show(s);
+  build.clear();
+  // Park at an exterior vantage so the placed machines are visible.
+  firstPerson = false;
+  player.group.position.set(-4, 3, 16);
+  window.__selftest = { placed: [d && d.userData.tag, s && s.userData.tag], built: build.built.length };
+}
 

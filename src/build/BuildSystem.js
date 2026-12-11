@@ -152,13 +152,12 @@ export class BuildSystem {
       const d = sp.distanceTo(point);
       if (d < bestD) { bestD = d; best = sp; }
     }
-    if (best) snapped.copy(best);
-
-    return snapped;
+    if (best) return { pos: snapped.copy(best), onSocket: true };
+    return { pos: snapped, onSocket: false };
   }
 
   /** Compute validity against existing built objects. */
-  _validity(pos, def) {
+  _validity(pos, def, onSocket = false) {
     const box = new THREE.Box3().setFromCenterAndSize(pos, def.half.clone().multiplyScalar(2));
     for (const b of this.built) {
       if (b.userData.defId === "tube") continue;
@@ -167,7 +166,7 @@ export class BuildSystem {
       if (box.intersectsBox(otherBox)) return "invalid";
     }
     // Also avoid the station tube body.
-    if (this.world.station) {
+    if (this.world.station && !onSocket) {
       const sb = this.world.station.userData.bounds;
       if (sb && box.intersectsBox(sb) && def.kind !== "tube") return "invalid";
     }
@@ -182,11 +181,11 @@ export class BuildSystem {
     if (!hit) return;
 
     const def = getBuildable(this.currentId);
-    const pos = this._snap(hit.point);
+    const { pos, onSocket } = this._snap(hit.point);
     this.hologram.position.copy(pos);
     this.hologram.rotation.y = this.rotationSteps * (Math.PI / 4);
 
-    const validity = def.twoClick && this.pendingStart ? this._validity(this.pendingStart, def) : this._validity(pos, def);
+    const validity = this._validity(pos, def, onSocket);
     const tint = validity === "valid" ? VALID : validity === "soft" ? SOFT : INVALID;
     this.hologram.userData.bodyForTint.traverse((o) => { if (o.isMesh) o.material.color.copy(tint); });
     this.hologram.userData.boxForTint.material.color.copy(tint);
@@ -267,6 +266,10 @@ export class BuildSystem {
     mesh.rotation.y = this.rotationSteps * (Math.PI / 4);
     mesh.userData.defId = def.id;
     mesh.userData.half = def.half;
+    mesh.userData.tag = def.id.toUpperCase() + "-" + String(this.built.length + 1).padStart(3, "0");
+    mesh.userData.status = def.status || "IDLE";
+    mesh.userData.actualDraw = 0;
+    mesh.userData.throughput = 0;
     this.built.push(mesh);
     this.holoGroup.parent.add(mesh);
     return mesh;

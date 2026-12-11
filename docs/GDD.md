@@ -154,20 +154,18 @@ Context-sensitive and diegetic where possible, framed as the AI's own readout.
 - **Resource line selected.** Flow rate, contents, and where it goes.
 - **Orbit state.** Time to next sunrise or sunset, and current solar yield.
 
-## 9. Open questions (round 2, to settle with the player)
+## 9. Open questions (status)
 
-1. **Progression spine.** Is progression mainly tech (recipes and unlocks bought with money) or
-   mainly infrastructure (you can only do what you have physically built)? Likely both, but which
-   is the primary driver the player feels?
-2. **Placement and layout.** Grid-snapped on fixed wall sockets, or freeform with a physical
-   clearance rule for tubes? How much of a layout puzzle do we want?
-3. **Interfaces.** Per-machine panel that pops up on interact, a station-wide control screen, or
-   a node graph editor for routing?
-4. **Asteroid richness.** One rock at a time (single target, simple), or a belt with choices of
-   composition and distance?
-5. **Economy pressure.** Is money a slow drip that forces choices, or generous so the player can
-   mostly build what they want?
-6. **Ship count.** One reusable mining ship, or a fleet you dispatch in parallel?
+Round 2 questions, now answered (see section 13 for the locked detail):
+
+1. **Progression spine.** Recommended default: infrastructure-first. Building and powering a thing
+   is what unlocks capability, money buys blueprints and imported parts. Still to confirm.
+2. **Placement and layout.** Settled. Grid-snapped everywhere, tubes included, Satisfactory as the
+   visual guide. See section 12.
+3. **Interfaces.** Settled. One panel per machine, opened on interact. See section 13.
+4. **Asteroid richness.** Settled. One rock for now.
+5. **Economy pressure.** Deferred. Placeholder numbers, to be designed later.
+6. **Ship count.** Settled. One reusable mining ship.
 
 ## 10. Visual and technical targets
 
@@ -227,7 +225,8 @@ we build against.
 - **Machines** snap to wall sockets inside or outside a module.
 - **Tubes and cables** are multi-click routes on the grid, click a source port then a
   destination port, with grid-snapped supports along the run.
-- **Power** is either unified with the tube network or a separate cable network. Open question.
+- **Power** has no physical network. Everything placed is assumed wired to the station bus, so
+  power is a single station-wide pool. See section 13.
 
 ### 12.3 The build menu
 
@@ -242,5 +241,28 @@ Cargo). Buildables can be bound to a hotbar. A quick search filters by name.
 - A build menu with icons and a cost readout.
 - A remaining-cost readout that turns red for anything the station cannot currently afford.
 - A dismantle highlight that shows the exact refund before confirming.
+
+
+## 13. Decisions locked (v0.4)
+
+- **Power has no connectors.** Everything built is assumed wired into the station bus. Power is
+  a single station-wide pool (generation vs. total draw). No power cables, no power poles. If a
+  machine cannot get its watts, it throttles proportionally rather than failing.
+- **Machine interaction is one panel per machine.** Walk up to a machine, interact, and get its
+  own panel with inputs, outputs, rate, power draw, and status. No global routing graph for now.
+- **One asteroid.** A single reusable mining rock, for now. No belt, no composition choice yet.
+- **One reusable mining ship.** A single ship you dispatch and recall. Command and watch, with a
+  believable transfer arc and a few minutes of travel each way. No fleet.
+- **Economy deferred.** Credits, buy and sell prices, and contract pressure are placeholders and
+  get designed later. The loop exists so it can be felt, not balanced.
+
+### 13.1 Resulting core loop (concrete)
+
+1. Build an Ore Drill and a Smelter, both drawing from the station power pool.
+2. Dispatch the ship to the asteroid. It flies out, mines a hold of ore, flies back, unloads.
+3. The drill and smelter refine ore into iron or aluminum while power allows.
+4. Sell refined goods to Earth for credits.
+5. Spend credits on imported modules and parts to unlock the next capability.
+
 
 

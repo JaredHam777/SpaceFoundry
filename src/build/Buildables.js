@@ -48,6 +48,8 @@ export const BUILDABLES = {
     cost: { aluminum: 30, silicon: 20 },
     half: new THREE.Vector3(4, 0.3, 2.5),
     snapTo: ["anchor", "grid"],
+    // Power is a station-wide pool, so a generator just adds to the bus.
+    power: { generate: 60000 },
     makeMesh() {
       const g = new THREE.Group();
       const panel = new THREE.Mesh(new THREE.BoxGeometry(8, 0.2, 5), mat(0x22304a, 0.6, 0.25));
@@ -70,6 +72,9 @@ export const BUILDABLES = {
     cost: { steel: 25, iron: 15 },
     half: new THREE.Vector3(1.5, 1.5, 1.5),
     snapTo: ["socket", "grid"],
+    power: { draw: 12000 },
+    process: { in: "ore", out: "ore", rate: 2.0 },
+    status: "IDLE",
     makeMesh() {
       const g = new THREE.Group();
       const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), mat(0x5a626c, 0.8, 0.45));
@@ -94,6 +99,9 @@ export const BUILDABLES = {
     cost: { steel: 30, iron: 20 },
     half: new THREE.Vector3(2, 1.6, 1.6),
     snapTo: ["socket", "grid"],
+    power: { draw: 25000 },
+    process: { in: "ore", out: "iron", rate: 1.0 },
+    status: "IDLE",
     makeMesh() {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3, 3), mat(0x6b5340, 0.75, 0.6));
