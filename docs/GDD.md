@@ -264,5 +264,20 @@ Cargo). Buildables can be bound to a hotbar. A quick search filters by name.
 4. Sell refined goods to Earth for credits.
 5. Spend credits on imported modules and parts to unlock the next capability.
 
+## 14. Decisions locked (v0.5)
+
+- **Progression spine is a mix.** Infrastructure gates capability (you can only do what you have
+  built and powered), and credits also gate it (some capabilities and recipes are bought). Both
+  matter. The station is still the main tech tree, but money is a real second key.
+- **Machinery is inside the hull.** Machines mount to the interior walls of modules, not the outer
+  hull. Production happens in pressurized interior space, and tubes run along the interior walls
+  between machines. This supersedes the earlier "interior or exterior" wording.
+- **Concept-image target set.** Interior station hero (wall-mounted machines, colored tubes, Earth
+  through the glass end), the AI core body in start and upgraded states, the station exterior in
+  low Earth orbit, the asteroid with the mining ship, the transfer-arc moment, and a HUD plus
+  build-UI mock.
+- **Economy.** Deferred, placeholder numbers only. But given the mix above, credits must be a real
+  lever: some recipes and modules are bought, not just built.
+
 
 
