@@ -9,6 +9,7 @@ const assert = require("node:assert/strict");
     const page = await browser.newPage({deviceScaleFactor:process.env.CAPTURE_PANEL ? 1 : .5, viewport:{width:480,height:320}});
     page.on("pageerror",console.error);
     await page.goto((process.env.TEST_URL || "http://127.0.0.1:5173/") + "" );
+    await page.locator("#changes[open] button").click({timeout:90000});
     await page.locator('[data-start="new"]').click({timeout:90000});
     await page.locator('[name="guide"]').uncheck();
     await page.locator('[data-start="begin"]').click();

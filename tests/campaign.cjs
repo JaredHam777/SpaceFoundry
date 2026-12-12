@@ -167,6 +167,7 @@ function play() {
     page.on("pageerror",e=>{errors.push(e.message);console.error(e.stack);});
 
     await page.goto(process.env.TEST_URL||"http://127.0.0.1:5198/SpaceFoundry/");
+    await page.locator("#changes[open] button").click({timeout:90000});
     await page.locator('[data-start="new"]').click({timeout:90000});
     await page.locator('[name="guide"]').uncheck();
     await page.locator('[data-start="begin"]').click();

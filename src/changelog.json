@@ -1,0 +1,31 @@
+[
+  {
+    "id": "0.7.1",
+    "date": "2026-12-11",
+    "title": "Flight log",
+    "changes": [
+      "Open Changelog on the title screen to revisit updates. New releases appear here once."
+    ]
+  },
+  {
+    "id": "0.7.0",
+    "date": "2026-12-11",
+    "commit": "9eab137",
+    "title": "Drone operations",
+    "changes": [
+      "Save multiple stations locally or configure a Creative game. Press P to save a snapshot.",
+      "Start with a short production tutorial. Research now takes longer and has a Science storage limit.",
+      "Fit thrusters outside end windows. Hold E near Kestrel to cut the rock and bring samples to a Cargo Dock."
+    ]
+  },
+  {
+    "id": "0.6.0",
+    "date": "2026-12-11",
+    "commit": "1bf0232",
+    "title": "Beyond Earth",
+    "changes": [
+      "Research new station modules and fly from Earth to Kestrel, Luna, Jupiter and Europa.",
+      "Build a lander to collect samples, set up field labs and transmit data back to orbit."
+    ]
+  }
+]

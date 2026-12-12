@@ -48,6 +48,7 @@ function exerciseCollars() {
   try {
     const page=await browser.newPage({viewport:{width:480,height:320}});
     await page.goto(process.env.TEST_URL || "http://127.0.0.1:5173/");
+    await page.locator("#changes[open] button").click({timeout:90000});
     await page.locator('[data-start="new"]').click({timeout:90000});
     await page.locator('[name="guide"]').uncheck();
     await page.locator('[data-start="begin"]').click();

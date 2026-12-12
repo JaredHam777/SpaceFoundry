@@ -1,3 +1,4 @@
+import { changelog } from "./Changelog.js";
 import {listSaves, newSlot} from "../sim/Save.js";
 import {sites} from "../sim/Campaign.js";
 import "./start.css";
@@ -7,6 +8,7 @@ export function chooseGame() {
   el.id="launch";
   document.body.append(el);
   document.getElementById("hud").hidden=true;
+  const showLog=changelog();
   let saves=[],offline=false;
   try {saves=listSaves()} catch {offline=true}
   const buttons=(id,label)=>`<button type="button" data-start="${id}">${label}</button>`;
@@ -25,7 +27,7 @@ export function chooseGame() {
       const body=el.querySelector("#launch-body");
       if(screen==="home") {
         body.innerHTML=(saves.length?buttons("continue","Continue"):"")+buttons("new","New game")+
-          (saves.length?buttons("load","Load game"):"")+buttons("creative","Creative");
+          (saves.length?buttons("load","Load game"):"")+buttons("creative","Creative")+buttons("changes","Changelog");
         if(saves.length) body.querySelector("button").append(document.createElement("small"));
         if(saves.length) body.querySelector("button small").textContent=saves[0].name;
       } else if(screen==="load") {
@@ -73,6 +75,7 @@ export function chooseGame() {
       }
       for(const b of el.querySelectorAll("button[type=button]")) b.onclick=()=>{
         const action=b.dataset.start;
+        if(action==="changes") return showLog();
         if(action==="continue") play(saves[0]); else render(action);
       };
     };

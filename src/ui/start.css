@@ -17,4 +17,14 @@
 #pause #save-tools button {padding:8px;color:#acdeef;border:1px solid #41667b;background:#132e42;cursor:pointer}
 #save-status {color:#7cf4ce;font:12px Consolas}
 #pause .pause-body {overflow:auto}
-
+#changes {width:min(540px,92vw);padding:0;background:#071724;color:#d5e8f3;border:1px solid #47738a;border-radius:9px;box-shadow:0 24px 90px #000b;font:15px/1.5 system-ui}
+#changes::backdrop {background:#020a13aa;backdrop-filter:blur(4px)}
+#changes header {display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:#102b3b}
+#changes h2,#changes h3 {margin:0;font-size:20px;color:#ecfaff}
+#changes main {overflow:auto;max-height:65vh;padding:0 24px;scrollbar-color:#45728b #071724}
+#changes button {background:#16435b;color:#e0f7ff;border:1px solid #6bc3df;padding:8px 14px;border-radius:4px;cursor:pointer}
+#changes article {padding:20px 0;border-top:1px solid #254456}
+#changes small {font:13px monospace;color:#75dfff}
+#changes ul {margin:10px 0 0;padding-left:19px}
+#changes li+li {margin-top:6px}
+#changes li::marker {color:#ffb565}

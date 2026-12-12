@@ -10,6 +10,7 @@ const assert=require("node:assert/strict");
     page.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
     const shot=async name=>{if(process.env.UI_SHOTS) await page.screenshot({path:"previews/"+name+".png"})};
     await page.goto(process.env.TEST_URL||"http://127.0.0.1:5198/SpaceFoundry/");
+    await page.locator("#changes[open] button").click({timeout:90000});
     await page.locator('[data-start="new"]').click({timeout:90000});
     await page.locator('[name="guide"]').uncheck();
     await page.locator('[data-start="begin"]').click();
