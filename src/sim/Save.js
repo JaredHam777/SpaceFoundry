@@ -18,10 +18,10 @@ export function listSaves() {
   }
   return slots.sort((a,b)=>b.time-a.time);
 }
-const stocks=[...stockKeys,"battery","money"];
+const stocks=[...stockKeys,"battery","money","reserve"];
 export function saveCampaign(c,orbit,slot=c.slot) {
   const layout=c.built.map(({userData:u,position,rotation})=>({
-    id:u.defId,pos:position.toArray(),yaw:rotation.y,paused:u.paused,vertical:u.shaft??u.vertical,retrofit:u.retrofit
+    id:u.defId,pos:position.toArray(),yaw:rotation.y,paused:u.paused,weights:u.weights,vertical:u.shaft??u.vertical,retrofit:u.retrofit
   }));
   const seed=c.station.solids.filter(s=>s.section.userData.retrofit&&!s.section.userData.defId).map(s=>s.section.position.toArray());
   const eva=c.player.group.position.toArray();
@@ -55,6 +55,7 @@ export function restoreCampaign(c,orbit,build) {
       if(!mesh) continue;
       if(retrofit) station.retrofit(mesh);
       mesh.userData.paused=paused;
+      mesh.userData.weights=record.weights;
       queue.splice(queue.indexOf(record),1);
       added=true;
     }

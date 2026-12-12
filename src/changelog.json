@@ -1,11 +1,22 @@
 [
   {
+    "id": "0.7.2",
+    "date": "2026-12-11",
+    "title": "Production controls",
+    "changes": [
+      "Use the Industry Terminal to choose how machines split an input such as ore. Choose Auto to restore normal speeds.",
+      "Protect materials from automatic consumption so you can save up for construction or launches.",
+      "The drone rebounds slightly from hard impacts."
+    ]
+  },
+  {
     "id": "0.7.1",
     "date": "2026-12-11",
     "title": "Flight log",
     "changes": [
       "Open Changelog on the title screen to revisit updates. New releases appear here once."
-    ]
+    ],
+    "commit": "7a87636"
   },
   {
     "id": "0.7.0",

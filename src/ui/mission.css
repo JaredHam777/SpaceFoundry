@@ -104,3 +104,9 @@
 .travelling #hud:not(:has(#pause:not(.hidden))) {visibility:hidden}
 .travelling #app {cursor:none}
 #ore-beacon {position:fixed;transform:translate(-50%,-50%);color:#ffdb8c;background:#061322d9;padding:5px 9px;border-radius:5px;pointer-events:none;font:12px Consolas}
+#mission article.split {display:grid;grid-template-columns:1fr auto;gap:6px 15px;text-transform:capitalize}
+#mission .split div,#mission .reserves div {display:flex;align-items:center;margin:0;gap:8px;grid-column:1/-1}
+#mission .split span,#mission .reserves span {margin-right:auto}
+#mission .split strong,#mission .reserves strong {min-width:52px;text-align:center;color:#77ecff}
+#mission .reserves {display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:6px}
+#mission .reserves div {grid-column:auto;padding:8px;background:#132838;text-transform:capitalize}

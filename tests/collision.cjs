@@ -37,7 +37,7 @@ const assert = require("node:assert/strict");
 
       pos.set(-8,0,0);
       fly(40);
-      check(pos.x>11 && pos.x<11.5 && Math.abs(velocity.x)<.001,"Window tunneling");
+      check(pos.x>11 && pos.x<11.5 && velocity.x<0 && velocity.x>=-1,"Window tunneling");
       pos.set(20,0,0);
       fly(-20);
       check(pos.x>12.5 && pos.x<13,"Window failed from outside");

@@ -1,3 +1,4 @@
+import { allocate } from "./Allocation.js";
 import { stockKeys } from "./Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
 
@@ -13,6 +14,7 @@ export class Resources {
     this.baseSolarPeak = 60_000;      // W at full sun, from the seed station itself
     this.baseDraw = 4_000;            // W idle station draw
 
+    this.reserve={};
     this.water = 500;    // kg
     for (const key of stockKeys) this[key] ??= 0;
     Object.assign(this,{processor:1,steel:395,iron:100,aluminum:190,silicon:20,fuel:130});
@@ -33,18 +35,20 @@ export class Resources {
     // Generation: seed solar plus any placed solar arrays.
     let peak = this.baseSolarPeak;
     let machineDraw = 0;
-    const active=new Set();
+    const lines=[];
     for (const m of machines) {
       const def = getBuildable(m.userData.defId);
       if (!def) continue;
       if (def.power?.generate) peak += def.power.generate;
       if (def.id==='auger' && !m.userData.enabled) continue;
-      if (def.power?.draw && !m.userData.paused && (this.options?.unlimited || !def.process ||
-        Object.keys(def.process.inputs ?? {[def.process.in]:1}).every(k=>this[k]>0))) {
-        active.add(m);
-        machineDraw += def.power.draw;
-      }
+      if(m.userData.paused) continue;
+      if(def.process) lines.push({machine:m,recipe:def.process,draw:def.power.draw});
+      else machineDraw+=def.power?.draw||0;
     }
+    const unlimited=this.options?.unlimited;
+    const limits=unlimited?null:allocate(lines,this,this.reserve,dt);
+    for(const {machine,recipe,draw} of lines)
+      machineDraw+=draw*(unlimited?1:limits.get(machine)/Math.max(.000001,recipe.rate*dt));
 
     this.solarNow = peak * orbit.solarFactor;
 
@@ -65,12 +69,10 @@ export class Resources {
       }
       const recipe = def.process;
       const requested = recipe.rate * dt;
-      let mass = active.has(m) ? requested*this.throttle : 0;
+      const mass=(unlimited?requested:limits.get(m))*this.throttle;
       const inputs = recipe.inputs ?? { [recipe.in]:1 };
       const outputs = recipe.outputs ?? { [recipe.out]:1 };
-      if(!this.options?.unlimited) for (const [key,fraction] of Object.entries(inputs)) {
-        mass = Math.min(mass,this._stock(key)/fraction);
-      }
+
       if(!this.options?.unlimited) for (const [key,fraction] of Object.entries(inputs)) this._stock(key,-mass*fraction);
       for (const [key,fraction] of Object.entries(outputs)) this._stock(key,mass*fraction);
       m.userData.actualDraw = requested ? def.power.draw * mass/requested : 0;

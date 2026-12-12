@@ -100,6 +100,13 @@ function play() {
   c.state.drilling=true;
   wait(65);c.state.drilling=false;wait(4);
   place("alloy_furnace",true); place("kiln",true);
+  mission.show("Industry");
+  mission.order("more","ore","1");
+  mission.order("protect","ore");
+  check(r.reserve.ore===5 && b.built.find(m=>m.userData.defId==="drill").userData.weights.ore>0,"ore allocation");
+  mission.order("resetShares","ore");
+  mission.order("release","ore");
+  mission.close();
   research("fabrication"); place("assembler",true);
   research("chemistry"); place("electrolyzer",true); place("fuel_plant");
   research("logistics");

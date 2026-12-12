@@ -36,6 +36,7 @@ export function moveCore(position,velocity,dt,station,built) {
     return;
   }
   let impact = 0;
+  const rebound=new THREE.Vector3();
   const travel = velocity.length()*dt;
   nearby.length = 0;
   const addMesh = mesh => { if (mesh.isMesh && !mesh.userData.trim) nearby.push(mesh); };
@@ -75,7 +76,7 @@ export function moveCore(position,velocity,dt,station,built) {
       normal.normalize();
       position.addScaledVector(normal,depth+.00001);
       const speed = Math.max(0,-velocity.dot(normal));
-      impact = Math.max(impact,speed);
+      if(speed>impact) {impact=speed;rebound.copy(normal);}
       velocity.addScaledVector(normal,speed);
     }
   }
@@ -84,5 +85,6 @@ export function moveCore(position,velocity,dt,station,built) {
   // a wall. A new hard impact on another surface can still interrupt a slide.
   const previous = contacts.get(station) ?? 0;
   if (impact>0 && (!previous || impact>previous+1.4)) station.onImpact?.(impact);
+  if(impact>1.25 && !previous) velocity.addScaledVector(rebound,Math.min(.95,.2*impact));
   contacts.set(station,impact);
 }

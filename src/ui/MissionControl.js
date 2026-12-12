@@ -1,3 +1,4 @@
+import { inputGroups, setShare, shares } from "../sim/Allocation.js";
 import { icon } from "./Inventory.js";
 import { sites, tech, imports, stockKeys, goods, deposits } from "../sim/Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
@@ -51,7 +52,7 @@ export class MissionControl {
     this.el.classList.remove("hidden");
     this.render();
   }
-  order(action,key) {
+  order(action,key,index) {
     const c=this.c;
     if(action==="close") return this.close();
     this.sound?.play("select");
@@ -71,6 +72,13 @@ export class MissionControl {
     if(action==="dispatch" && c.dispatch(key)) {
       this.sound?.play("build");
       if(c.state.job.target!=null) return this.close();
+    }
+    if(action==="more" || action==="less") {
+      setShare(this.groups()[key],key,Number(index),action==="more"?.1:-.1);
+    }
+    if(action==="resetShares") for(const {machine} of this.groups()[key]) delete machine.userData.weights?.[key];
+    if(action==="protect" || action==="release") {
+      c.r.reserve[key]=Math.max(0,(c.r.reserve[key]||0)+(action==="protect"?1:-1)*(key==="processor"?1:5));
     }
     if(action==="pause") {
       const u=c.built[Number(key)].userData;
@@ -122,7 +130,7 @@ export class MissionControl {
     footer.textContent=this.tab==="Research"?
       num(s.data)+" data   •   +"+num(c.stream)+" data/s   •   +"+c.rate.toFixed(2)+" Science/s":
       this.tab==="Imports"?this.receipt||"Select a shipment to review its price.":
-      this.tab==="Industry"?"Select Pause to reserve a machine’s inputs.":s.job?c.objective():"Station link active";
+      this.tab==="Industry"?"Paused lines leave the split. Reserves stay available for building and missions.":s.job?c.objective():"Station link active";
   }
   orders(device) {
     const c=this.c,s=c.state;
@@ -200,9 +208,35 @@ export class MissionControl {
       <div class="freight">${stockKeys.filter(k=>c.discovered(k)&&c.r[k]>0).map(k=>
         button("take/"+k,`<b>${icon(k)}${k}</b><small>${num(c.r[k])} kg</small>`,c.r[k]<1||c.holdLimit-c.carried<1)).join("")}</div>`;
   }
+  groups() {
+    return inputGroups(this.c.built.flatMap(machine=>{
+      const recipe=getBuildable(machine.userData.defId).process;
+      return recipe && !machine.userData.paused?[{machine,recipe}]:[];
+    }));
+  }
+  allocation() {
+    if(this.c.state.options?.unlimited) return "<p>Creative • production has unlimited inputs.</p>";
+    const groups=this.groups();
+    const keys=Object.keys(groups).filter(k=>groups[k].length>1);
+    const rows=keys.map(k=>{
+      const group=groups[k],ratio=shares(group,k);
+      return '<article class="split"><b>'+icon(k)+k+'</b>'+button("resetShares/"+k,"Auto")+
+        group.map(({machine:m},i)=>'<div><span>'+getBuildable(m.userData.defId).name+" · "+m.userData.tag+'</span>'+
+          button("less/"+k+"/"+i,"−",ratio[i]<=0)+'<strong>'+Math.round(100*ratio[i])+'%</strong>'+
+          button("more/"+k+"/"+i,"+",ratio[i]>=1)+'</div>').join("")+'</article>';
+    }).join("");
+    const reserve=this.c.r.reserve;
+    const inputs=new Set([...Object.keys(groups),...Object.keys(reserve)]);
+    return '<h3>Input allocation</h3><p>'+(rows?
+      'Adjust the split in 10 percentage point steps. Linked lines slow down to keep the ratio. Auto runs each at its rated speed.':
+      'Start two lines using the same input to split their supply.')+'</p>'+rows+
+      (inputs.size?'<h3>Protected stock</h3><p>Keep this much in storage before machines can use it. Adjust in 5 kg steps.</p><div class="reserves">'+
+        [...inputs].map(k=>'<div><span>'+icon(k)+k+'</span>'+button("release/"+k,"−",!reserve[k])+
+          '<strong>'+(reserve[k]||0)+' kg</strong>'+button("protect/"+k,"+")+'</div>').join("")+'</div>':"");
+  }
   Industry() {
     return `<h2>Station inventory · kg</h2>${this.stocks()}${this.c.count("auger")?this.Rig():""}
-    <h3>Production lines</h3><p>Ore feeds separators, smelters and kilns. Pause a line to reserve its inputs. Dismantling returns all construction materials.</p>
+    ${this.allocation()}<h3>Production lines</h3><p>Ore feeds separators, smelters and kilns. Pause a line to reserve its inputs. Dismantling returns all construction materials.</p>
     ${this.c.built.map(({userData:u},i)=>{
       const d=getBuildable(u.defId),p=d.process;
       return p?`<article>${art(d.id)}<div><b>${d.name} · ${u.tag}</b><small>${goods(p.inputs??{[p.in]:1})} → ${goods(p.outputs??{[p.out]:1})}</small>${u.status} • ${num(u.throughput)} kg/min feed</div>${button("pause/"+i,u.paused?"Resume":"Pause")}</article>`:"";
