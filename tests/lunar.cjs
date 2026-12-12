@@ -52,6 +52,13 @@ const assert=require("node:assert/strict");
   await skip(11);await shot("drop");
   await skip(17.5);await shot("burn");
   await skip(22);await page.waitForFunction(()=>__OF__.mission.lunar.landed);
+  const stagePose=()=>page.evaluate(()=>{
+    const l=__OF__.mission.lunar;
+    const leg=l.ship.getObjectByName("Folding leg");
+    return [l.ship.position.y-l.floor.position.y,leg.scale.y,l.camera.fov];
+  });
+  const landedPose=await stagePose();
+  assert.ok(Math.abs(landedPose[0]-.83)<.001 && landedPose[1]<.8);
   await shot("surface");
   await page.keyboard.press("Tab");
   assert.ok(await page.evaluate(()=>__OF__.pause.open));
@@ -83,12 +90,14 @@ const assert=require("node:assert/strict");
   await ready();
   await page.waitForFunction(()=>__OF__.mission.lunar.landed);
   assert.equal(await page.evaluate(()=>__OF__.mission.lunar.stand.children.length),2);
+  assert.deepEqual(await stagePose(),landedPose,"Restored lander height, leg stroke and lens");
   await pose(0,4);
   await page.keyboard.press("e");
   await page.waitForFunction(()=>__OF__.campaign.state.flight.phase==="return");
   await page.evaluate(()=>__OF__.campaign.state.flight.elapsed=16);
   await page.waitForFunction(()=>!__OF__.campaign.state.flight);
   assert.ok(await page.evaluate(()=>__OF__.campaign.state.flags.sample && __OF__.player.motion.body.parent===__OF__.player.group));
+  assert.equal(await page.evaluate(()=>__OF__.camera.fov),70);
   assert.deepEqual(errors,[]);
   console.log("Passed launch, descent, manual field lab and solar placement, sampling, reload and orbital return.");
  } finally {await browser.close()}

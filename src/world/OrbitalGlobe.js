@@ -53,9 +53,22 @@ const fragmentShader=`
       vec3 north=cross(N,east);
       float dx=texture2D(relief,coord+vec2(stepUV.x,0.)).r-texture2D(relief,coord-vec2(stepUV.x,0.)).r;
       float dy=texture2D(relief,coord+vec2(0.,stepUV.y)).r-texture2D(relief,coord-vec2(0.,stepUV.y)).r;
-      vec3 slope=normalize(N-10.*(east*dx+north*dy));
-      float direct=max(0.,dot(slope,sun))*smoothstep(-.13,.05,light);
-      rgb=pow(rgb,vec3(1.65))*(vec3(.14,.16,.21)+1.25*direct);
+      float latitude=max(.15,length(tangent)/length(axis));
+      vec3 slope=normalize(N-13.*(east*dx/latitude+north*dy));
+      // Trace the solar horizon over nearby crater walls. Texture wrapping
+      // keeps both the height field and the shadow continuous at longitude 0.
+      vec2 ray=stepUV*vec2(dot(east,sun)/latitude,dot(north,sun));
+      float h=texture2D(relief,coord).r;
+      float horizon=0.;
+      for(int i=1;i<=6;i++){
+        float d=float(i*i)*.58;
+        float wall=texture2D(relief,coord+ray*d).r;
+        horizon=max(horizon,(wall-h)*15./d);
+      }
+      float direct=max(0.,dot(slope,sun))*smoothstep(-.10,.14,light-horizon);
+      float albedo=dot(rgb,vec3(.25,.65,.10));
+      rgb=pow(mix(vec3(albedo),rgb,.26),vec3(1.72));
+      rgb*=vec3(.065,.077,.103)+vec3(1.67,1.60,1.56)*direct;
     #elif SITE == 3
       // Hubble resolves the storms. Add finer wisps aligned to the cloud
       // belts, curling around the Red Spot, for the close orbital view.

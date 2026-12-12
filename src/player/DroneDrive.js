@@ -4,7 +4,7 @@ import * as THREE from "three";
 // half turn. Stack soft camera-facing discs to keep the exhaust visible
 // both from the side and when looking straight into the bells.
 const SLICES = 12;
-function exhaust(count = 3) {
+export function exhaust(count = 3) {
   const material = new THREE.ShaderMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,

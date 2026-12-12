@@ -1,5 +1,15 @@
 [
   {
+    "id": "0.15.0",
+    "date": "2026-12-12",
+    "title": "Low sun over Shackleton",
+    "changes": [
+      "Crater walls now cast shadows across the Moon in orbit. Down below, fly over fractured ridges, boulder fields and fine lunar dust beneath a partly lit Earth.",
+      "Watch the landing struts compress as KIT flies clear on lift jets. Reloading on the Moon keeps the lander on its feet.",
+      "See equipment through the field lab windows and inspect new details on the hatch, solar arrays, relay and extractor."
+    ]
+  },
+  {
     "id": "0.14.0",
     "date": "2026-12-12",
     "title": "Boots off the ground",

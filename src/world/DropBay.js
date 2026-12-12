@@ -1,4 +1,5 @@
 import * as T from "three";
+import { bake,casing } from "./LunarHardware.js";
 
 export const white=0xdadddc, graphite=0x24303c, amber=0xf29527, cyan=0x62edff, black=0x0d151e;
 export const v=(...a)=>new T.Vector3(...a);
@@ -33,7 +34,32 @@ function descentStage() {
   const g=new T.Group();
   g.name="Descent stage";
   drum(g,1.03,.78,.32,graphite,0,.78,0);
-  drum(g,1.06,1.06,.29,amber,0,1.06,0);
+  const brass=0xbc873f,steel=0x737985;
+  drum(g,1.06,1.06,.29,graphite,0,1.06,0);
+  hoop(g,1.045,.93,brass,.042);
+  hoop(g,.97,1.967,steel,.046);
+  hoop(g,.728,2.176,brass,.04);
+  hoop(g,.44,2.298,graphite,.04);
+  for(let i=0;i<16;i++){
+    const tile=new T.Group();g.add(tile);
+    tile.rotation.y=(i+.5)*Math.PI/8;
+    casing(box(tile,.39,.675,.099,i%4?white:0xbdbdbc,0,1.57,.991),.023).rotation.x=-.103;
+    casing(box(tile,.403,.226,.11,i%4?0xc3c1bb:graphite,0,1.079,1.036),.024);
+    for(const j of [-1,1]){
+      box(tile,.034,.035,.045,steel,j*.137,1.84,1.02);
+      box(tile,.034,.035,.045,steel,j*.137,1.3,1.077);
+    }
+    if(i%4===2){
+      box(tile,.28,.35,.084,graphite,0,1.54,1.064);
+      for(let k=0;k<5;k++)box(tile,.25,.026,.043,steel,0,1.42+k*.057,1.109);
+    }
+    if(i%2) {
+      casing(box(tile,.23,.096,.12,brass,0,.77,.963),.021);
+      box(tile,.145,.045,.038,black,0,.77,1.017);
+      box(tile,.135,.19,.139,steel,0,.585,.546);
+      box(tile,.081,.113,.043,cyan,0,.59,.614,true);
+    }
+  }
   drum(g,.97,1.05,.77,white,0,1.57,0);
   drum(g,.78,.99,.22,graphite,0,2.06,0);
   drum(g,.52,.65,.15,white,0,2.23,0);
@@ -41,9 +67,12 @@ function descentStage() {
     drum(g,.092,.11,.34,graphite,.46*s,2.35,0);
     drum(g,.042,.042,.16,white,.46*s,2.54,0);
     drum(g,.06,.06,.06,cyan,.46*s,2.65,0,true);
-    box(g,.69,.5,.13,graphite,0,1.61,s*.99);
-    box(g,.55,.36,.14,0x466982,0,1.61,s*1.012);
-    box(g,.5,.04,.15,cyan,0,1.74,s*1.02,true);
+    casing(box(g,.69,.54,.15,graphite,0,1.61,s*1.026));
+    casing(box(g,.38,.18,.121,brass,0,1.098,s*1.108),.03);
+    box(g,.279,.086,.041,black,0,1.095,s*1.17);
+    box(g,.23,.024,.034,steel,0,1.097,s*1.19);
+    box(g,.55,.36,.14,0x1a3144,0,1.61,s*1.04);
+    box(g,.5,.04,.15,cyan,0,1.74,s*1.047,true);
     for(const x of [-.38,.38]) box(g,.052,.72,.13,amber,x,1.61,s*.957);
   }
   drum(g,.51,.49,.16,black,0,.57,0);
@@ -52,15 +81,20 @@ function descentStage() {
     const a=i*Math.PI/6;
     const panel=new T.Group();
     panel.rotation.y=a;g.add(panel);
-    box(panel,.036,.98,.048,graphite,.25,1.46,.966);
-    box(panel,.28,.14,.08,graphite,0,1.58,1);
-    box(panel,.21,.037,.085,i%3?amber:cyan,0,1.58,1.01,true);
-    if(i%3===0) box(panel,.22,.25,.23,amber,0,.51,.55);
+    box(panel,.13,.12,.1,steel,0,.733,.826);
+    box(panel,.085,.06,.09,i%3?brass:cyan,0,.736,.842,true);
   }
   for(const s of [-1,1]) {
     const x=s*1.21;
     drum(g,.27,.29,.96,graphite,x,1.34,0);
-    drum(g,.28,.28,.42,white,x,1.41,0);
+    drum(g,.28,.28,.73,white,x,1.49,0);
+    drum(g,.16,.269,.135,steel,x,1.883,0);
+    for(const y of [.97,1.11,1.85])drum(g,.293,.293,.048,brass,x,y,0);
+    for(let j=0;j<7;j++)drum(g,.153+j*.024,.167+j*.024,.023,0x4a392e,x,.902-.069*j,0);
+    for(const d of [-1,1]) {
+      rod(g,v(x,.93,d*.304),v(x,1.84,d*.304),.031,steel);
+      rod(g,v(x,1.7,d*.303),v(x,1.8,d*.303),.052,brass);
+    }
     drum(g,.17,.35,.51,0x795032,x,.65,0);
     drum(g,.34,.35,.07,black,x,.40,0);
     const exhaust=drum(g,.24,.005,1,cyan,x,-.1,0,true);
@@ -82,9 +116,25 @@ function descentStage() {
       rod(leg,v(),v(.0,-2.69,.85),.09,graphite);
       rod(leg,v(0,-.14,.04),v(0,-1.42,.45),.15,white);
       rod(leg,v(0,-.72,-.28),v(0,-2,.64),.055,amber);
-      drum(leg,.22,.28,.1,amber,0,-2.69,.85);
+      drum(leg,.29,.32,.097,brass,0,-2.69,.85);
+      drum(leg,.174,.239,.083,steel,0,-2.602,.85);
+      rod(leg,v(0,-2.56,.8),v(0,-1.6,.52),.071,steel);
+      for(const d of [-1,1]){
+        rod(leg,v(d*.16,-.14,.07),v(d*.098,-1.41,.51),.035,graphite);
+        rod(leg,v(d*.12,-.18,.1),v(d*.098,-.72,.31),.042,brass);
+        rod(leg,v(d*.28,-.21,-.28),v(0,-1.69,.544),.048,steel);
+      }
+      for(const y of [-.19,-1.41,-2.46]){
+        const z=-y*.316;
+        rod(leg,v(-.17,y,z),v(.17,y,z),.109,graphite);
+        rod(leg,v(-.183,y,z),v(.183,y,z),.075,brass);
+      }
+      bake(leg);
     }
   }
+  const shell=new T.Group();
+  for(const m of [...g.children])if(!m.name)shell.add(m);
+  g.add(bake(shell));
   return g;
 }
 
@@ -156,7 +206,7 @@ export function dropBay() {
   return g;
 }
 
-export function rig(bay,inner,outer,release,legs,thrust) {
+export function rig(bay,inner,outer,release,legs,thrust,kneel=0) {
   for(const s of [-1,1]){
     for(const [name,t] of [["Inner",inner],["Outer",outer]]) {
       const gate=bay.getObjectByName(name+" gate "+s);
@@ -168,8 +218,8 @@ export function rig(bay,inner,outer,release,legs,thrust) {
   const ship=bay.getObjectByName("Descent stage");
   for(const m of ship.children) {
     if(m.name==="Folding leg") {
-      m.scale.y=.21+.79*legs;
-      m.scale.z=.32+.68*legs;
+      m.scale.y=.21+.79*legs-kneel*.69/2.74;
+      m.scale.z=.32+.68*legs+kneel*.22;
     }
     if(m.name==="Braking jet") {
       m.visible=thrust>0;

@@ -2,8 +2,9 @@ import * as T from "three";
 import { Construction } from "../build/Construction.js";
 import { sites,plans,moonBase,placement,construct,dismantle } from "../sim/Moon.js";
 import { deposits,goods } from "../sim/Campaign.js";
-import { moonscape,facility,surfaceY } from "./MoonTerrain.js";
-import { v,rig } from "./DropBay.js";
+import { moonscape,facility,surfaceY,sunlight } from "./MoonTerrain.js";
+import { exhaust } from "../player/DroneDrive.js";
+import { v,rig,drum,graphite,cyan } from "./DropBay.js";
 import "./lunar.css";
 
 const keys=Object.keys(plans);
@@ -24,10 +25,11 @@ export class LunarFlight {
     document.body.append(this.hud);
     this.ui=name=>this.hud.querySelector("."+name);
     this.ray=new T.Raycaster();
+    this.ray.firstHitOnly=true;
     this.models=new Map();
     this.ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.51,depthWrite:false});
     this.velocity=v();
-    this.zoom=3.8;
+    this.zoom=5.6;
   }
   get state(){return this.c.state}
   get active(){
@@ -59,18 +61,28 @@ export class LunarFlight {
     floor.position.y=-altitude;
     root.add(floor);
     this.ground=moonscape(floor);
-    const key=this.sun=new T.DirectionalLight(0xfff9f2,4.3);
+    const key=this.sun=new T.DirectionalLight(0xfff5eb,5.1);
     key.castShadow=true;
     key.shadow.mapSize.set(2048,2048);
     key.shadow.normalBias=.02;
     key.shadow.bias=-.00015;
     Object.assign(key.shadow.camera,{left:-33,right:33,bottom:-33,top:33,near:1,far:180});
     key.shadow.camera.updateProjectionMatrix();
-    floor.add(key,key.target,new T.HemisphereLight(0xd0dfff,0x938f8a,.54));
+    floor.add(key,key.target,new T.HemisphereLight(0xbcccf4,0xb6a69e,.46));
     this.lamp=new T.PointLight(0xc3eeff,18,8);
     root.add(this.lamp);
     this.bot=new T.Group();
     floor.add(this.bot);
+    this.hover=new T.Group();
+    this.jets=exhaust(2);
+    this.jets.name="Lunar lift";
+    this.hover.add(this.jets);
+    for(const x of [-.27,.27]){
+      drum(this.hover,.108,.084,.17,graphite,x,-.463,.15);
+      drum(this.hover,.065,.065,.016,cyan,x,-.552,.15,true);
+    }
+    this.slice=new T.Matrix4();
+    this.clock=0;
     this.stand=new T.Group();
     floor.add(this.stand);
     this.weld=new Construction(this.scene,this.c.player,this.stand);
@@ -99,11 +111,17 @@ export class LunarFlight {
     const bays=this.c.built.filter(m=>m.userData.defId==="lander");
     this.bay=bays.find(m=>trip.bay && m.position.equals(v(...trip.bay)))??bays[0];
     this.ship=this.bay.getObjectByName("Descent stage");
+    if(this.state.flight && (!trip.phase || this.landed)){
+      this.ship.position.y=rest-altitude-.69;
+      rig(this.bay,0,0,1,1,0,1);
+    }
     this.root.position.copy(this.bay.position);
     this.root.quaternion.copy(this.bay.quaternion);
+    this.fov=this.camera.fov;
     this.root.visible=true;
     this.root.updateMatrixWorld(true);
     this.bot.add(this.c.player.motion.body);
+    this.c.player.motion.body.add(this.hover);
     this.c.player.motion.reset();
     this.c.player.group.visible=false;
     this.c.player.velocity.setScalar(0);
@@ -116,11 +134,14 @@ export class LunarFlight {
     document.body.classList.add("lunar");
   }
   leave() {
+    this.camera.fov=this.fov;
+    this.camera.updateProjectionMatrix();
     this.root.visible=false;
     this.ship.position.set(0,.51,0);
     this.ship.rotation.set(0,0,0);
     rig(this.bay,0,0,0,0,0);
     const player=this.c.player;
+    player.motion.body.remove(this.hover);
     player.group.add(player.motion.body);
     player.motion.reset();
     this.bay.updateMatrixWorld(true);
@@ -233,6 +254,21 @@ export class LunarFlight {
     points.needsUpdate=true;
     this.plume.material.opacity=power*.13;
   }
+  lift(dt,power) {
+    this.hover.visible=power>0;
+    if(!this.hover.visible)return;
+    this.clock+=dt;
+    const slices=this.jets.count/2;
+    for(let i=0;i<this.jets.count;i++){
+      const t=(i%slices)/slices;
+      const pulse=1+.065*Math.sin(this.clock*33+i);
+      const x=i<slices?-.27:.27;
+      this.slice.makeScale((.226-.13*t)*pulse,power*.62*(1-t)**1.6,1);
+      this.slice.setPosition(x,-.553-.63*t*power*pulse,.15);
+      this.jets.setMatrixAt(i,this.slice);
+    }
+    this.jets.instanceMatrix.needsUpdate=true;
+  }
   transit(dt) {
     const f=this.state.flight,trip=f??this.state.job;
     const back=f?.phase==="return";
@@ -250,15 +286,20 @@ export class LunarFlight {
     const height=y+altitude-rest;
     const legs=ramp(14.2,17.5);
     const jet=(ramp(8.9,10.2)*.46+ramp(13.2,17.3)*.91)*(1-ramp(19.45,20.1));
-    this.ship.position.y=y;
-    rig(this.bay,inner,outer,ramp(2.3,3.25),legs,jet*(1+.085*Math.sin(t*34)));
+    // Kneel after KIT has cleared the belly socket. The piston stroke
+    // shortens by exactly the drop in hull height, keeping pads planted.
+    const kneel=ramp(20.84,22);
+    this.ship.position.y=y-.69*kneel;
+    rig(this.bay,inner,outer,ramp(2.3,3.25),legs,jet*(1+.085*Math.sin(t*34)),kneel);
     this.sound.burn(jet*.68);
     for(const stamp of [2.35,3.42,5.4,6.24,7.38,19.97]) {
       if((this.lastT-stamp)*(t-stamp)<=0 && this.lastT!==t) this.sound.play("hatch");
     }
     this.lastT=t;
     this.dust(t,jet*(1-smooth(height,0,18)));
+    this.setLens(ramp(14,20));
     const release=ramp(20,22);
+    this.lift(dt,release);
     const destination=back?f.depart:initialPose();
     const start=v(...(trip.origin??[s*2,-.4,0]));
     const approachPos=start.lerp(v(0,-.52,0),ramp(0,1.5));
@@ -296,12 +337,19 @@ export class LunarFlight {
     return v(p.x,p.y-altitude,p.z);
   }
   follow(p) {
-    const arm=v(.85,.62,this.zoom).applyEuler(new T.Euler(p.pitch,p.yaw,0,"YXZ"));
+    const arm=v(1.34,.42,this.zoom).applyEuler(new T.Euler(p.pitch,p.yaw,0,"YXZ"));
     const eye=this.focus(p).add(arm);
     eye.y=Math.max(eye.y,surfaceY(eye.x,eye.z)-altitude+.43);
     return eye;
   }
+  setLens(amount){
+    const fov=mix(this.fov,56,amount);
+    if(this.camera.fov===fov) return;
+    this.camera.fov=fov;
+    this.camera.updateProjectionMatrix();
+  }
   fly(dt) {
+    this.setLens(1);
     const p=this.pose,intent=this.input.intent;
     this.look(intent.yaw*dt*1.7,intent.pitch*dt*1.7);
     const wish=v(intent.strafe,intent.up,-intent.forward).applyAxisAngle(v(0,1,0),p.yaw).clampLength(0,1);
@@ -319,6 +367,7 @@ export class LunarFlight {
     this.bot.position.set(p.x,p.y,p.z);
     this.bot.rotation.y=p.yaw;
     this.c.player.motion.update(dt,p.yaw,intent);
+    this.lift(dt,.86+intent.up*.45);
     this.weld.update(dt);
     this.weld.pose();
     this.sound.torch(this.weld.welding?1:0);
@@ -418,7 +467,7 @@ export class LunarFlight {
     if(!this.bay) return;
     const pos=this.bot.position;
     this.sun.target.position.copy(pos);
-    this.sun.position.copy(pos).add(v(-61,31,26));
+    this.sun.position.copy(pos).add(sunlight);
     // The orbital disc and dawn cycle would intersect the landing site.
     const masked=this.scene.children.filter(m=>m.visible && (m===moon || m.name==="Skybox" || m.isHemisphereLight || m.isDirectionalLight));
     for(const m of masked) m.visible=false;
