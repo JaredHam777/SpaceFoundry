@@ -57,7 +57,7 @@ export class Radio {
     this.replay=replay;
     this.index=replay?0:this.c.state.story.line;
     this.lines=chapters[id][3];
-    this.modal=replay || id!=="earth";
+    this.modal=replay || id!=="earth" && !id.startsWith("field_");
     this.el.hidden=false;
     this.el.classList.toggle("cinema",this.modal);
     if(this.modal) this.focus(true);
@@ -69,7 +69,7 @@ export class Radio {
     const [who,line]=this.lines[this.index];
     const end=this.index+1===this.lines.length;
     const gate=this.id==="gate" && !this.replay;
-    const portrait=who==="dot"?"dot":who==="kit" || who==="alma"?null:"martin";
+    const portrait=who==="dot" || who==="alma"?who:who==="kit"?null:"martin";
     this.el.style.backgroundImage=this.modal && art?"url("+root+art+".webp)":"";
     this.el.innerHTML=`
       <header><small>${location}</small><strong>${title}</strong></header>

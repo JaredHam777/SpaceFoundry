@@ -1,4 +1,4 @@
-import {buildings,runs,services,population} from "../sim/Lumen.js";
+import {buildings,runs,services,population,nextShift} from "../sim/Lumen.js";
 import "./colony.css";
 
 function instrument(run,step) {
@@ -52,19 +52,23 @@ function model(id) {
 
 export function colonyPanel(c,selected,message,button) {
   const b=c.state.story.base;
-  const {power,water,food,beds,label,target,needs}=services(b);
+  const {power,water,food,beds,target,needs}=services(b);
+  const task=nextShift(b);
+  const destination=task?b.plots.indexOf(task[0]):-1;
+  const pos=b.walk;
+  const heading=pos && !b.orbit?`<div class="walker" title="Kit" style="left:${Math.max(1,Math.min(99,50+pos.x*100/72))}%;top:${Math.max(1,Math.min(99,50+pos.z*100/48))}%;transform:translate(-50%,-50%) rotate(${-pos.yaw}rad)">▲</div>`:"";
   const stat=(key,n,min)=>`<span class="${n<min?"low":""}">${key} <strong>${n}</strong></span>`;
   const tile=b.plots.map((id,i)=>{
     const zone=i<6?"Ridge":i>=18?"Riverbank":"Valley";
     const name=id?buildings[id][0]:zone;
-    return `<button data-order="plot/${i}" aria-label="${zone} ${i+1} • ${name}" title="${name}" class="${zone}">
+    return `<button data-order="plot/${i}" aria-label="${zone} ${i+1} • ${name}" title="Plot ${i+1} • ${name}" class="${zone} ${i===destination?"destination":""}">
       ${id?model(id):'<span>＋</span>'}</button>`;
   }).join("");
   return `<div class="settlement">
     <h3>The Thread &nbsp; / &nbsp; Year ${b.year} &nbsp; / &nbsp; ${population[b.year]} residents</h3>
     <div class="metrics">${stat("Kits",b.kits,1)}${stat("Power",power,0)}${stat("Water",water,target)}${stat("Food",food,target)}${stat("Beds",beds,target)}</div>
     <div class="district">
-      <div><small>Ridge • solar bonus +3</small><div class="plots">${tile}</div><small>Thread river • pump sites</small></div>
+      <div><small>Ridge • solar bonus +3</small><div class="plots">${tile}${heading}</div><small>Riverbank • pump sites • doors face the river</small></div>
       <div><small>Choose a structure, then a plot</small>
         <div class="palette">${Object.entries(buildings).map(([id,[name,kits,load]])=>button("plan/"+id,`${name}<small>${kits} kits · ${load<0?"+":""}${-load} power</small>`,b.kits<kits || b.year>0 && load>power,selected===id)).join("")}
         ${button("plan/remove","Reclaim",false,selected==="remove")}
@@ -72,6 +76,6 @@ export function colonyPanel(c,selected,message,button) {
         <small>${message || (!c.count("lander")?"Install Lander Bay":c.r.steel<10?"Use salvage or smelt local ore for steel":"Pumps serve 24 • farms and habitats serve 12")}</small>
       </div>
     </div>
-    ${b.free?"<h2>Local control • Alma and the council govern Lumen</h2>":`<article>${button("advance",label,!!needs.length || !!c.state.job)}<div>Target ${target} residents · ${needs.length?"Need "+needs.join(", "):"Ready"}</div></article>`}
+    <article>${button("land",b.orbit?"Land on Lumen":"Walk the settlement")}<div>${b.free?"Local control • Alma and the council govern Lumen":task[1]+" • "+buildings[task[0]][0]+"<br>Target "+target+" residents · "+(needs.length?"Need "+needs.join(", "):"Ready")}</div></article>
   </div>`;
 }

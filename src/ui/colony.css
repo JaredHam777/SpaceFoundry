@@ -21,6 +21,9 @@
 #mission .plots button.Riverbank {background:#357775;border-bottom:4px solid #5fc4c9}
 #mission .plots button:hover {background:#6c9b81;border-color:white}
 .plots svg {width:98%;display:block}
+.plots {position:relative}
+.walker {position:absolute;color:#fff;background:#005164;border:2px solid #9cffff;box-shadow:0 2px 9px #0009;border-radius:50%;text-align:center;line-height:20px;width:24px;pointer-events:none}
+#mission .plots button.destination {outline:2px solid #ffcd62;outline-offset:-3px}
 .palette {display:grid;grid-template-columns:1fr 1fr;gap:5px}
 #mission .palette button {padding:6px 8px;font-size:13px}
 #mission .palette small {font-size:11px;margin:1px 0}

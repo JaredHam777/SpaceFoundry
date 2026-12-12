@@ -1,0 +1,23 @@
+#on-foot {display:none}
+body.walking #hud > :not(#pause,#flight-start), body.walking .ledger {display:none!important}
+.walking #on-foot {display:block;position:fixed;inset:0;pointer-events:none;color:#fff9ed;font:14px/1.55 system-ui;text-shadow:0 1px 3px #14273c}
+#on-foot .trail,#on-foot .tools,#on-foot .marker {position:absolute;border-radius:8px;background:#092233e3;border:1px solid #bceaff55;box-shadow:0 4px 14px #02162626;padding:9px 15px}
+#on-foot .header {top:16px;left:16px;max-width:34vw}
+#on-foot .status {top:16px;right:16px;text-align:right;max-width:34vw}
+#on-foot b {font:600 12px monospace;color:#a2f8ec;letter-spacing:.06em}
+#on-foot .prompt,#on-foot .tools {left:50%;transform:translateX(-50%)}
+#on-foot .prompt {bottom:83px;color:#fff2bd;text-align:center}
+#on-foot .tools {display:flex;bottom:15px;font-size:12px;gap:3px;padding:6px;white-space:nowrap}
+#on-foot .tools span {padding:7px;border-radius:4px}
+#on-foot .tools small {color:#ffd483}
+#on-foot .chosen {background:#22656e;outline:1px solid #76f8ed}
+#on-foot .cross {position:absolute;width:5px;height:5px;top:50%;left:50%;border-radius:50%;background:white;box-shadow:0 1px 3px #101920}
+.walking #radio:not(.cinema) {top:auto;left:18px;bottom:136px;transform:none;width:min(420px,80vw)}
+#on-foot .marker {transform:translate(-50%,-100%);background:#182e3bcc;color:#ffdf8c;border-color:#ffdf8c;padding:4px 10px;font-size:12px}
+@media(max-width:1050px){
+ #on-foot .tools {width:96%;flex-wrap:wrap;justify-content:center;font-size:11px}
+ #on-foot .tools span {padding:3px}
+ #on-foot .prompt {bottom:103px;width:max-content;max-width:90%}
+ #on-foot .trail {font-size:12px}
+}
+@media(max-width:760px){.walking #flight-start {top:106px}}

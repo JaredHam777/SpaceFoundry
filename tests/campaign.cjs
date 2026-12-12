@@ -306,15 +306,27 @@ function play() {
     await place("school",14);
     await place("hall",15);
     if(process.env.UI_SHOTS) await page.screenshot({path:"previews/story-colony.png"});
-    for(const id of ["births","lamp","switches","end"]) {
-      await click("advance");
+    await click("land");
+    for(const [id,plots] of [["births",[0,18,6,12,13]],["lamp",[9,14]],["switches",[15]],["end",[18]]]) {
+      for(const i of plots) {
+        await page.evaluate(i=>{
+          const {walk}=__OF__;
+          Object.assign(walk.pos,{x:(i%6-2.5)*12,z:(Math.floor(i/6)-1.5)*12+(i===0?4.4:-1),yaw:0});
+        },i);
+        await page.keyboard.press("e");
+        if(i===0) {
+          await chapter("field_solar");
+          assert.ok(await page.locator("#radio:not(.cinema)").isVisible());
+        }
+      }
       await skip(id);
-      await control();
     }
+    await control();
     await page.getByText(/Alma and the council/).waitFor();
     await page.reload();
     await page.locator('[data-start="continue"]').click({timeout:90000});
     await page.waitForFunction(()=>window.__OF__?.campaign.state.story.base.free,null,{timeout:60000});
+    assert.ok(await page.evaluate(()=>__OF__.walk.active && __OF__.walk.console(18)));
     await control();
     assert.equal(await page.locator(".plots svg").count(),15);
     assert.deepEqual(errors,[]);

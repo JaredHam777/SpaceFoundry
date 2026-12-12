@@ -1,5 +1,6 @@
 import { holdDisplay } from "./ui/Inventory.js";
 import { chooseGame } from "./ui/StartMenu.js";
+import { Walk } from "./world/Walk.js";
 import { Radio } from "./ui/Radio.js";
 import { Expeditions } from "./world/Expeditions.js";
 import { showChanges } from "./ui/Feedback.js";
@@ -397,7 +398,17 @@ const radio=mission.radio=new Radio(campaign,open=>{
   }
 });
 const usingCursor = () => radio.modal || buildMenu.open || machinePanel.open || mission.open || pause.open;
-const mouseLook = enableMouseLook(canvas, flightView, usingCursor);
+const walk=new Walk(campaign,input,sound,mission);
+const mouseLook = enableMouseLook(canvas, {
+  look:(yaw,pitch)=>(walk.active?walk:flightView).look(yaw,pitch)
+}, usingCursor);
+mission.land=()=>{
+  walk.base.orbit=false;
+  input.keys.clear();
+  sound.burn(0);
+  sound.torch(0);
+  sound.thrust(0);
+};
 
 function exitBuilding() {
   finishWork();
@@ -415,7 +426,7 @@ function updateCamera() {
 }
 
 canvas.addEventListener("mousedown", e => {
-  if (usingCursor() || expedition.travelling) return;
+  if (walk.active || usingCursor() || expedition.travelling) return;
   if (e.button === 1) { e.preventDefault(); return; }
   if (!build.active && !build.editing && !construction.active) return;
   if (e.button === 2) return exitBuilding();
@@ -474,6 +485,19 @@ addEventListener("keydown", e => {
     return;
   }
   if (action === "music" || action === "effects") return sound.toggle(action);
+  if(walk.active) {
+    e.preventDefault();
+    if(action==="pause") return pauseGame();
+    if(action==="mission" || action==="build") return openMission();
+    if(action==="view") {
+      walk.base.orbit=true;
+      input.keys.clear();
+      checkpoint();
+      return;
+    }
+    walk.key(e,action);
+    return;
+  }
   if (machinePanel.open) {
     if (action === "interact") machinePanel.close();
     return;
@@ -571,6 +595,7 @@ addEventListener("keydown", e => {
   }
 });
 addEventListener("wheel", (e) => {
+  if(walk.active) return;
   if (build.active && !usingCursor()) build.rotate(e.deltaY > 0 ? 1 : -1);
   else if (!usingCursor() && !flightView.firstPerson && e.target === canvas) {
     flightView.zoom(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1));
@@ -603,6 +628,14 @@ function frame() {
   mission.update();
   if(buildMenu.open) buildMenu.refresh();
   expedition.update(dt,installed);
+  document.body.classList.toggle("walking",!!walk.active);
+  if(walk.active) {
+    sound.burn(0);
+    meter(false);
+    expedition.beacon.hidden=true;
+    if(!mission.open) walk.render(renderer,dt);
+    return;
+  }
   const bounds = station.userData.bounds;
   const focus = THREE.MathUtils.clamp(player.group.position.x, bounds.min.x+12, bounds.max.x-12);
   skybox.material.uniforms.strength.value=orbit.solarFactor;
@@ -748,7 +781,7 @@ function fmtCost(cost) {
 frame();
 
 // Dev hook for automated verification and debugging. Harmless in production.
-window.__OF__ = { expedition, campaign, mission, checkpoint, build, station, player, orbit, resources, camera, flightView, machinePanel, buildMenu, sound, hotbar, input, pause, construction };
+window.__OF__ = { walk, expedition, campaign, mission, checkpoint, build, station, player, orbit, resources, camera, flightView, machinePanel, buildMenu, sound, hotbar, input, pause, construction };
 
 // Self-test: ?selftest=1 auto-places machines on hull sockets so the placement
 // and machine-panel paths can be verified without manual aiming.

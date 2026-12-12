@@ -61,6 +61,10 @@ export class MissionControl {
     const c=this.c;
     if(action==="close") return this.close();
     if(action==="replay") return this.radio.show(key,true);
+    if(action==="land" && c.state.site===5) {
+      this.land();
+      return this.close();
+    }
     if(action==="voice") c.state.story.muted=!c.state.story.muted;
     if(action==="move") {
       maneuver(c,Number(key));
@@ -70,11 +74,11 @@ export class MissionControl {
       this.plan=key;
       this.message="";
     }
-    if(["plot","supply","advance"].includes(action)) {
+    if(["plot","supply"].includes(action)) {
       const ok=colonyAction(c,action==="plot"?"place":action,this.plan,Number(key));
       this.message=ok?"":c.state.job?"Wait for the current flight":this.plan==="remove"?
         "Keep occupied services online":this.plan==="pump"?"Choose an empty riverbank plot with 3 kits":"Check available kits and choose an empty plot";
-      if(ok && (action==="advance" || c.state.story.log.length>c.state.story.read)) return this.close();
+      if(ok && c.state.story.log.slice(c.state.story.read).some(id=>!id.startsWith("field_"))) return this.close();
     }
     this.sound?.play("select");
     if(action==="unload") c.unload();

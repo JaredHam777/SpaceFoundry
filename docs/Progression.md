@@ -49,6 +49,25 @@ Use **E** near the relevant hardware. The four wall terminals are free. Each use
 6. **Jupiter.** Unlock Vacuum sintering and Deep-space telemetry. A full lunar load plus 10 glass yields 30 ceramic. The skimmer and cryogenic plant take 4 each. The transfer uses 12. Unlock Gravity assist and import shielding. Skim 24 helium, 12 hydrogen and 35 data, then unlock Helium refrigeration. The Cryogenic Plant yields 18 coolant, enough for the crossing and final observatory.
 7. **Europa.** Research Radiation hardening, import shielding and cross with 12 coolant. Deploy a field lab, return 30 ice, research Subglacial observatory and install the Ice Observatory. The station remains playable.
 
+## Beyond Europa
+
+Open the **Lander Bay** after the Ice Observatory picks up the signal. Keep 1 coolant for the recovery and 100 fuel for the flight home. Read the gate receipt, cut the link, then use Mission Control to escape. The log in Mission Control replays transmissions, including Dot’s local radio calls.
+
+Cache 200 water, 10 glass and 8 components via the **Mining Hangar** at Kestrel. Make three trips to Earth from Mission Control. Each round trip costs 30 fuel. Open Mission Control in Earth orbit to handle each encounter. A missed opening resets the maneuver. Return to Kestrel with each item before starting the next run.
+
+Fit the ring with 40 steel, 12 glass and 12 components. The jump requires 80 fuel and an installed Lander Bay. Bring 60 extra steel to supply a compact settlement, or use local mining and the orbital foundry after arrival.
+
+## On foot on Lumen
+
+![The greenhouse and nursery along the settlement path](lumen-walk.webp)
+
+Walk with **WASD**, hold **Shift** to run, and turn with the mouse or arrow keys. **R** returns you to the landing base. **V** returns you to the station. Use **T** and **Land on Lumen** to come back. Rebound controls use the keys shown in game.
+
+1. **Build.** Select a plan with **1–8**, face a nearby empty plot and press **E**. **F** toggles reclaim mode. Press **T** for the map, supplies and construction palette. The arrow shows your position and the gold outline marks your next destination.
+2. **Supply.** The first 18 kits come with the lander. Exchange 10 steel for 6 kits at the landing base console or on the map. Place solar panels on the ridge for 8 power instead of 5. Pumps need riverbank plots 19–24. Each serves 24 residents. Each glasshouse feeds 12 and each habitat sleeps 12.
+3. **Commission.** Use **E** at the solar array’s front label. Enter buildings from the river side, walk to the rear console and use **E**. Prime the intake, harvest tomatoes, check the clinic and open the nursery. The first twelve also need a habitat.
+4. **Grow.** Light Alma’s window at a habitat, expand for 24 people and open the school. Expand again for 36 people, hold the election at the assembly hall and meet Alma at the marked pump house. You can keep building after the ending.
+
 ## Economy and timing
 
 Only imports spend credits. At the Industry Terminal use **Input allocation** to divide a shared feed. For example, set 80% for a separator and 20% for a kiln. Machines respect their maximum rates. Auto restores the split based on rated demand. Paused machines leave the split. **Protected stock** sets a floor in 5 kg steps for automatic consumption. Construction, missions and dock transfers can still use those materials. The assembler takes 0.45 kg of feed per second. The electrolyzer splits 1.5 kg water per second into hydrogen and oxygen in a 1 to 8 mass ratio. Propellant Works consumes this mixture at 1.5 kg/s. Ceramic Foundry consumes 0.4 ilmenite and 0.1 glass per second. Cryogenic Plant converts 0.5 helium to 0.375 coolant per second.

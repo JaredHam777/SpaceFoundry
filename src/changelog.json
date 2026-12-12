@@ -1,5 +1,15 @@
 [
   {
+    "id": "0.11.0",
+    "date": "2026-12-12",
+    "title": "On foot on Lumen",
+    "changes": [
+      "Walk the river valley, enter your buildings and meet the first generation of settlers.",
+      "Use number keys to select structures and Interact to build on a plot or work at a console. Mission Control still provides the map and supplies.",
+      "Hear Dot over local radio as you connect the first array and tend the settlement. Meet Alma at the pump house. Your location and work are saved."
+    ]
+  },
+  {
     "id": "0.10.0",
     "date": "2026-12-12",
     "title": "The night train and the Thread",

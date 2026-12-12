@@ -152,3 +152,26 @@ Object.assign(chapters,{
     ["kit","She always lets me do his voice."]
   ]]
 });
+
+Object.assign(chapters,{
+  field_solar:["The first circuit","Ridge  /  Local radio","",[
+    ["dot","I can hear the refrigerator. Oh, I do love that sound."],
+    ["kit","We have power, Dot. Let's get the water running."]
+  ]],
+  field_pump:["The long way round","The Thread  /  Local radio","",[
+    ["kit","It takes seventeen seconds for the water to reach the nursery line."],
+    ["dot","That's a long way to go for a drink. Put a little step under the tap, will you?"]
+  ]],
+  field_farm:["The first tomato","Glasshouse  /  Local radio","",[
+    ["kit","One ripe tomato. I have brought it to your microphone."],
+    ["dot","Oh, you dear thing. I still can't smell it. Would you describe the red?"]
+  ]],
+  field_clinic:["Room for two","Clinic  /  Local radio","",[
+    ["dot","There are two chairs by every bed."],
+    ["kit","One for the person who stays."]
+  ]],
+  field_home:["A familiar light","Habitat  /  Local radio","",[
+    ["dot","Alma won't go to sleep until she hears you go by. That left bearing squeaks."],
+    ["kit","I know. I promised her I would leave it."]
+  ]]
+});

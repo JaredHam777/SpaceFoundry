@@ -94,6 +94,26 @@ export const goals=[
   [36,"Hold the first election","switches"],
   [36,"Give Alma the switches","end"]
 ];
+// Each shift ends at a physical console in the settlement.
+export const shifts={
+  0:[["solar","Connect the array"],["pump","Prime the river intake"],["farm","Pick the first tomatoes"],["clinic","Check the clinic"],["nursery","Welcome the first twelve"]],
+  1:[["home","Light Alma’s window"],["school","Open the school"]],
+  6:[["hall","Hold the first election"]],
+  24:[["pump","Give Alma the switches"]]
+};
+export function nextShift(b) {
+  if(!b.free) return shifts[b.year].find(([id])=>!b.done?.includes(id));
+}
+export function operate(c,i) {
+  const b=c.state.story?.base;
+  if(!b || c.state.site!==5 || c.state.job || b.free) return false;
+  const id=b.plots[i],task=nextShift(b);
+  if(!task || task[0]!==id || services(b).power<0) return false;
+  if(shifts[b.year].at(-1)===task) return colonyAction(c,"advance",id,i);
+  (b.done??=[]).push(id);
+  c.record("field_"+id);
+  return true;
+}
 export function services(b) {
   const count=id=>b.plots.filter(p=>p===id).length;
   const power=b.plots.reduce((p,id,i)=>id?p-buildings[id][2]+(id==="solar" && i<6?3:0):p,0);
@@ -118,9 +138,10 @@ export function colonyAction(c,action,id,index) {
     b.kits+=6;
   } else if(action==="advance") {
     const {needs,chapter}=services(b);
-    if(b.free || needs.length) return false;
+    if(b.free || needs.length || nextShift(b)!==shifts[b.year].at(-1) || id!==nextShift(b)[0] || b.plots[index]!==id) return false;
     if(b.year===24) b.free=true;
     else b.year=years[years.indexOf(b.year)+1];
+    b.done=[];
     c.record(chapter);
   } else if(action==="place" && Number.isInteger(index) && index>=0 && index<24) {
     const old=b.plots[index];
@@ -131,6 +152,7 @@ export function colonyAction(c,action,id,index) {
       if(residents && (Math.min(water,food,beds)<residents || power<0 ||
         ["clinic","nursery","school","hall"].includes(old) && !trial.plots.includes(old))) return false;
       b.plots[index]=null;
+      if(!b.plots.includes(old)) b.done=b.done?.filter(id=>id!==old);
       b.kits+=buildings[old][1];
     } else {
       if(old || !Object.hasOwn(buildings,id) || b.kits<buildings[id][1] || id==="pump" && index<18) return false;
