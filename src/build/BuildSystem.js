@@ -149,7 +149,7 @@ export class BuildSystem {
     // Restore any old tint before fading the next target's foreground.
     if (target !== this.editTarget) this._highlight(null,"");
     this.cutaway.update(mount,this.camera,station,this.built);
-    this._highlight(target,reason);
+    this._highlight(target,reason || (target && this.world.campaign?.removal(target.userData.defId)) || "");
   }
 
   dismantle() {
@@ -162,6 +162,7 @@ export class BuildSystem {
     this.cutaway.clear();
     if (target.parent === this.world.station) this.world.station.detach(target);
     else this.scene.remove(target);
+    this.world.campaign?.adjust(getBuildable(target.userData.defId).cost);
     this.built.splice(this.built.indexOf(target),1);
     return target;
   }
@@ -277,6 +278,8 @@ export class BuildSystem {
   _locationReason(def) {
     const {station,player} = this.world;
     if (!player) return "";
+    const reason=this.world.campaign?.buildReason(def);
+    if(reason) return reason;
     if (def.id === "solar_panel" && station.insideHull(player.group.position)) {
       return station.airlocks.length ? "Fly outside through an airlock" : "Build an airlock and fly outside";
     }
@@ -368,6 +371,7 @@ export class BuildSystem {
       mesh.updateMatrixWorld(true);
     }
     this.hologram.userData.snappedPos = null;
+    this.world.campaign?.adjust(def.cost,-1);
     this.built.push(mesh);
     this._buildSnapMarkers();
     return mesh;

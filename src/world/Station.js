@@ -159,6 +159,7 @@ export function createArrayModule() {
   return mount.add(pivot);
 }
 
+export const specialistIds = new Set();
 const X = new THREE.Vector3(1,0,0);
 const Z = new THREE.Vector3(0,0,1);
 const up = new THREE.Vector3(0,1,0);
@@ -349,7 +350,7 @@ class Station extends THREE.Group {
     for (const dx of [-2,2]) {
       this.lampSites.push(local(dx,2.1,0));
       for (const side of [-1,1]) {
-        this.userData.sockets.push({
+        if (!section.userData.specialist) this.userData.sockets.push({
           position:local(dx,-.35,side*3.04), center:local(dx,-.35,side*2.22),
           yaw:yaw+(side>0 ? Math.PI : 0),
         });
@@ -364,7 +365,7 @@ class Station extends THREE.Group {
   }
 
   anchors(id) {
-    if (id === "airlock") return this.ends;
+    if (id === "airlock" || specialistIds.has(id)) return this.ends;
     if (id === "hull_segment") return this.ends.concat(this.verticalEnds);
     if (id === "junction") return this.ends.concat(this.verticalEnds.filter(e => !e.throat));
     if (id === "solar_panel") return this.mounts.filter(m => !m.occupied);
@@ -490,7 +491,7 @@ class Station extends THREE.Group {
         this.port(module,dir,5);
         this.lampSites.push(center.clone().addScaledVector(dir,2.85).setY(center.y+2.15));
       }
-    } else if (id === "hull_segment") {
+    } else if (id === "hull_segment" || module.userData.specialist) {
       this.installBay(module,center,anchor.yaw);
     } else {
       anchor.occupied = true;
