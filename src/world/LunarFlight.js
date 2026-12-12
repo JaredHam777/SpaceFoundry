@@ -4,7 +4,7 @@ import { sites,plans,moonBase,placement,construct,dismantle } from "../sim/Moon.
 import { deposits,goods } from "../sim/Campaign.js";
 import { moonscape,facility,surfaceY,sunlight } from "./MoonTerrain.js";
 import { exhaust } from "../player/DroneDrive.js";
-import { v,rig,drum,graphite,cyan } from "./DropBay.js";
+import { v,rig,drum,graphite,cyan,parkedY,cradleY,lockY } from "./DropBay.js";
 import "./lunar.css";
 
 const keys=Object.keys(plans);
@@ -86,14 +86,8 @@ export class LunarFlight {
     this.stand=new T.Group();
     floor.add(this.stand);
     this.weld=new Construction(this.scene,this.c.player,this.stand);
-    const stars=new T.BufferGeometry();
-    const points=[];
-    for(let i=0;i<3600;i++){
-      const az=i*2.39996,y=i/1800-1,r=Math.sqrt(1-y*y);
-      points.push(Math.cos(az)*r*7000,y*7000,Math.sin(az)*r*7000);
-    }
-    stars.setAttribute("position",new T.Float32BufferAttribute(points,3));
-    floor.add(new T.Points(stars,new T.PointsMaterial({color:0x98afcd,size:1,sizeAttenuation:false})));
+    this.sky=this.scene.getObjectByName("Skybox").material.uniforms;
+    this.sunDirection=v();
     const motes=new T.BufferGeometry();
     const canvas=document.createElement("canvas");
     canvas.width=canvas.height=64;
@@ -137,7 +131,7 @@ export class LunarFlight {
     this.camera.fov=this.fov;
     this.camera.updateProjectionMatrix();
     this.root.visible=false;
-    this.ship.position.set(0,.51,0);
+    this.ship.position.set(0,parkedY,0);
     this.ship.rotation.set(0,0,0);
     rig(this.bay,0,0,0,0,0);
     const player=this.c.player;
@@ -282,11 +276,11 @@ export class LunarFlight {
     // Smooth acceleration out of the lock, then brake above the regolith.
     const u=T.MathUtils.clamp((t-9.7)/10.3,0,1);
     const descent=1-(1-u)**3*(1+3*u);
-    const y=.51-5*fall-10.8*clear-(altitude-rest-15.29)*descent;
+    const y=mix(mix(mix(parkedY,lockY,fall),-15.29,clear),rest-altitude,descent);
     const height=y+altitude-rest;
     const legs=ramp(14.2,17.5);
     const jet=(ramp(8.9,10.2)*.46+ramp(13.2,17.3)*.91)*(1-ramp(19.45,20.1));
-    // Kneel after KIT has cleared the belly socket. The piston stroke
+    // Kneel after KIT has lifted off the roof cradle. The piston stroke
     // shortens by exactly the drop in hull height, keeping pads planted.
     const kneel=ramp(20.84,22);
     this.ship.position.y=y-.69*kneel;
@@ -299,12 +293,22 @@ export class LunarFlight {
     this.dust(t,jet*(1-smooth(height,0,18)));
     this.setLens(ramp(14,20));
     const release=ramp(20,22);
-    this.lift(dt,release);
+    this.lift(dt,1-ramp(1.98,2.34)+ramp(20,20.36));
     const destination=back?f.depart:initialPose();
     const start=v(...(trip.origin??[s*2,-.4,0]));
-    const approachPos=start.lerp(v(0,-.52,0),ramp(0,1.5));
-    this.bot.position.set(approachPos.x,altitude+mix(approachPos.y,y,ramp(1.5,2.35)),approachPos.z);
-    this.bot.position.lerp(v(destination.x,destination.y,destination.z),release);
+    // Rise beside the hull, traverse above the cradle, then settle vertically.
+    const approachPos=start.lerp(v(s*2.41,.48,0),ramp(0,.62))
+      .lerp(v(s*2.41,2.94,0),ramp(.42,1.19))
+      .lerp(v(0,2.94,0),ramp(1.08,1.94))
+      .lerp(v(0,y+cradleY,0),ramp(1.94,2.35));
+    this.bot.position.copy(approachPos);
+    this.bot.position.y+=altitude;
+    // Clear the rails before moving sideways, including on the reverse trip.
+    const away=ramp(20.42,22);
+    this.bot.position.y+=.85*ramp(20,20.55);
+    this.bot.position.x+=destination.x*away;
+    this.bot.position.z+=destination.z*away;
+    this.bot.position.y=mix(this.bot.position.y,destination.y,ramp(21.12,22));
     this.bot.rotation.y=mix((trip.heading??0)*(1-clamped),destination.yaw,release);
     this.bot.visible=true;
     this.c.player.motion.update(dt,0,{forward:0,up:0,strafe:0});
@@ -312,9 +316,10 @@ export class LunarFlight {
     const reveal=ramp(7.4,8.7)*(1-ramp(9.4,11.75));
     const radius=mix(3.48,2.92,ramp(2.5,3.43))+swing*5.8+3*ramp(8.3,9.5)*(1-swing);
     const angle=s*Math.PI*.755*(1-swing);
-    const eye=v(Math.sin(angle)*radius,y+.22+3.4*swing+3*Math.sin(Math.PI*u),Math.cos(angle)*radius);
+    const onboard=1-ramp(5.42,7.4);
+    const eye=v(Math.sin(angle)*radius,y+.22+2.75*onboard+3.4*swing+3*Math.sin(Math.PI*u),Math.cos(angle)*radius);
     eye.y-=6.4*reveal;
-    const target=v(0,y+.62-3.1*Math.sin(Math.PI*u),0);
+    const target=v(0,y+1.54+.91*onboard-3.1*Math.sin(Math.PI*u),0);
     target.lerp(v(this.bot.position.x,this.bot.position.y-altitude,this.bot.position.z),1-clamped);
     const end=destination.first?this.focus(destination):this.follow(destination);
     eye.lerp(end,release);
@@ -469,10 +474,17 @@ export class LunarFlight {
     this.sun.target.position.copy(pos);
     this.sun.position.copy(pos).add(sunlight);
     // The orbital disc and dawn cycle would intersect the landing site.
-    const masked=this.scene.children.filter(m=>m.visible && (m===moon || m.name==="Skybox" || m.isHemisphereLight || m.isDirectionalLight));
+    const masked=this.scene.children.filter(m=>m.visible && (m===moon || m.isHemisphereLight || m.isDirectionalLight));
     for(const m of masked) m.visible=false;
-    renderer.render(this.scene,this.camera);
-    for(const m of masked) m.visible=true;
+    // Keep the orbital sky, aligning its solar disc with the surface shadows.
+    const orbitSun=this.sky.sunDir.value;
+    this.sky.sunDir.value=this.sunDirection.copy(sunlight).normalize().applyQuaternion(this.root.quaternion);
+    try {
+      renderer.render(this.scene,this.camera);
+    } finally {
+      this.sky.sunDir.value=orbitSun;
+      for(const m of masked) m.visible=true;
+    }
   }
 }
 

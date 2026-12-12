@@ -12,4 +12,6 @@ The concept sets the height of the horizon, the dark side of Earth, the long sha
 | **Rim from ground level** | **Base from above** |
 | ![Crater rim](luna-rim.webp) | ![Survey](luna-survey.webp) |
 
-Run `node tools/review-luna.cjs` from the repository root to recreate these five frames. It places four buildings in a test session, positions KIT and captures the WebGL canvas without the HTML interface. The [browser test](../tests/lunar.cjs) exercises player placement, flight, reload and return to orbit.
+[Rooftop cradle](lunar-mount.png) · [Braking burn](lunar-burn.png) · [Sky above the landing site](lunar-sky.png) · [Looking toward the Sun](luna-sun.webp)
+
+Run `node tools/review-luna.cjs` from the repository root to recreate these six frames. It places four buildings in a test session, positions KIT and captures the WebGL canvas without the HTML interface. The [browser test](../tests/lunar.cjs) exercises player placement, flight, reload and return to orbit.

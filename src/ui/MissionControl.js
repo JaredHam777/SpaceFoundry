@@ -210,7 +210,7 @@ export class MissionControl {
     if(!deposits[this.c.state.site]) return "<h2>Awaiting a landing site</h2>";
     const lab=this.c.state.bases[this.c.state.site]===undefined;
     return `<h2>Surface expedition</h2><p>Ascent included • ${this.c.capacity()} kg cargo. Sector 01 has ${this.c.material(0)}.</p>
-      ${this.c.state.site===2?"<p>KIT will latch underneath the lander and descend through the bay. On Luna, fly to flagged deposits, build with station stock and return to the lander to ascend.</p>":""}
+      ${this.c.state.site===2?"<p>KIT will dock in the lander’s rooftop cradle and descend through the bay. On Luna, fly to flagged deposits, build with station stock and return to the lander to ascend.</p>":""}
       ${lab?`<p>Take a field lab to transmit data. Make components in an Assembler and buy a processor at the Freight Terminal for ${imports.processor[1]} credits.</p>`:""}
       ${this.orders("lander")}`;
   }

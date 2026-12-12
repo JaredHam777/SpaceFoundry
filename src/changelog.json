@@ -1,5 +1,14 @@
 [
   {
+    "id": "0.15.1",
+    "date": "2026-12-12",
+    "title": "A new seat for KIT",
+    "changes": [
+      "KIT now docks in a rooftop cradle above the lander engines and lifts clear of the supports after touchdown.",
+      "Luna shares the station’s starfield and Milky Way. The Sun follows the direction of the low light on the crater rim."
+    ]
+  },
+  {
     "id": "0.15.0",
     "date": "2026-12-12",
     "title": "Low sun over Shackleton",

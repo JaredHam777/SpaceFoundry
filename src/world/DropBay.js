@@ -29,7 +29,8 @@ function hoop(g,r,y,tint,width=.055,lit=false) {
   return m;
 }
 
-// Origin is KIT's centre while secured to the ventral clamp.
+// Keep the full loaded stack inside both pressure doors.
+export const parkedY=-.36, cradleY=2.84, lockY=-5.36;
 function descentStage() {
   const g=new T.Group();
   g.name="Descent stage";
@@ -39,7 +40,10 @@ function descentStage() {
   hoop(g,1.045,.93,brass,.042);
   hoop(g,.97,1.967,steel,.046);
   hoop(g,.728,2.176,brass,.04);
-  hoop(g,.44,2.298,graphite,.04);
+  drum(g,.76,.69,.095,graphite,0,2.24,0);
+  hoop(g,.692,2.295,brass,.038);
+  hoop(g,.54,2.303,cyan,.026,true);
+  drum(g,.43,.49,.024,black,0,2.309,0);
   for(let i=0;i<16;i++){
     const tile=new T.Group();g.add(tile);
     tile.rotation.y=(i+.5)*Math.PI/8;
@@ -56,17 +60,24 @@ function descentStage() {
     if(i%2) {
       casing(box(tile,.23,.096,.12,brass,0,.77,.963),.021);
       box(tile,.145,.045,.038,black,0,.77,1.017);
-      box(tile,.135,.19,.139,steel,0,.585,.546);
-      box(tile,.081,.113,.043,cyan,0,.59,.614,true);
     }
   }
   drum(g,.97,1.05,.77,white,0,1.57,0);
   drum(g,.78,.99,.22,graphite,0,2.06,0);
   drum(g,.52,.65,.15,white,0,2.23,0);
   for(const s of [-1,1]) {
-    drum(g,.092,.11,.34,graphite,.46*s,2.35,0);
-    drum(g,.042,.042,.16,white,.46*s,2.54,0);
-    drum(g,.06,.06,.06,cyan,.46*s,2.65,0,true);
+    // Two saddles catch the lower chassis, leaving the lift nozzles clear.
+    for(const d of [-1,1]){
+      const jaw=new T.Group();g.add(jaw);
+      jaw.rotation.y=Math.atan2(s,d);
+      casing(box(jaw,.28,.16,.33,steel,0,2.34,.578),.034);
+      casing(box(jaw,.242,.32,.14,graphite,0,2.48,.652),.03);
+      box(jaw,.197,.092,.15,brass,0,2.57,.659);
+      box(jaw,.142,.036,.035,cyan,0,2.479,.726,true);
+      rod(jaw,v(-.135,2.35,.735),v(.135,2.35,.735),.053,brass);
+    }
+    drum(g,.06,.089,.38,graphite,s*.899,2.112,0);
+    drum(g,.055,.055,.086,cyan,s*.899,2.32,0,true);
     casing(box(g,.69,.54,.15,graphite,0,1.61,s*1.026));
     casing(box(g,.38,.18,.121,brass,0,1.098,s*1.108),.03);
     box(g,.279,.086,.041,black,0,1.095,s*1.17);
@@ -75,8 +86,7 @@ function descentStage() {
     box(g,.5,.04,.15,cyan,0,1.74,s*1.047,true);
     for(const x of [-.38,.38]) box(g,.052,.72,.13,amber,x,1.61,s*.957);
   }
-  drum(g,.51,.49,.16,black,0,.57,0);
-  hoop(g,.47,.50,cyan,.043,true);
+  drum(g,.69,.61,.09,graphite,0,.61,0);
   for(let i=0;i<12;i++){
     const a=i*Math.PI/6;
     const panel=new T.Group();
@@ -174,8 +184,8 @@ export function dropBay() {
       box(g,.42,1.1,.48,graphite,x,1.92,side*2.84);
     }
     box(g,3.91,.08,.08,amber,0,-.61,side*2.5);
-    box(g,1.68,.31,1.54,graphite,0,2.24,side*2.61);
-    const support=box(g,.53,.23,1.71,amber,0,2.26,side*1.72);
+    box(g,1.68,.31,1.54,graphite,0,parkedY+1.75,side*2.61);
+    const support=box(g,.53,.23,1.71,amber,0,parkedY+1.75,side*1.72);
     support.name="Dock boom "+side;
     for(const [y,name] of [[-1.65,"Inner"],[-5.5,"Outer"]]){
       const leaf=new T.Group();
@@ -200,7 +210,7 @@ export function dropBay() {
   hoop(g,2.24,-1.5,amber,.065);
   hoop(g,2.10,-1.5,cyan,.025,true);
   const ship=descentStage();
-  ship.position.y=.51;
+  ship.position.y=parkedY;
   g.add(ship);
   rig(g,0,0,0,0,0);
   return g;

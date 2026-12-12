@@ -37,6 +37,7 @@ const {writeFileSync}=require("node:fs");
       ["outpost",3,1.22,8.6,-.10,-.045,false],
       ["habitat",12,1.7,5,.57,0,true],
       ["rim",-15,1.28,4,1.2,-.11,true],
+      ["sun",-15,1.28,4,1.68,.30,true],
       ["lander",4,1.62,6,.57,0,true],
       ["survey",3,12,15,.03,-.62,false]
     ]){

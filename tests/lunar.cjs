@@ -47,10 +47,20 @@ const assert=require("node:assert/strict");
     await frame();
   };
   await skip(2.4);await shot("mount");
+  const clearance=()=>page.evaluate(()=>{
+    const l=__OF__.mission.lunar;
+    const y=l.bot.position.y+l.floor.position.y;
+    return {height:y-l.ship.position.y,top:y+.6,bottom:l.ship.position.y+.36};
+  });
+  const dock=await clearance();
+  assert.ok(dock.height>2.8 && dock.top<3.6,"KIT stows above the engines under the ceiling");
   await skip(5.5);await shot("lock");
+  const lock=await clearance();
+  assert.ok(lock.top< -1.77 && lock.bottom> -5.38,"Both pressure doors clear the loaded lander");
   await skip(8.4);await shot("release");
   await skip(11);await shot("drop");
   await skip(17.5);await shot("burn");
+  assert.ok(Math.abs((await clearance()).height-dock.height)<.001);
   await skip(22);await page.waitForFunction(()=>__OF__.mission.lunar.landed);
   const stagePose=()=>page.evaluate(()=>{
     const l=__OF__.mission.lunar;
@@ -60,6 +70,11 @@ const assert=require("node:assert/strict");
   const landedPose=await stagePose();
   assert.ok(Math.abs(landedPose[0]-.83)<.001 && landedPose[1]<.8);
   await shot("surface");
+  if(shots){
+    await page.evaluate(()=>__OF__.mission.lunar.pose.pitch=.52);
+    await shot("sky");
+    await page.evaluate(()=>__OF__.mission.lunar.pose.pitch=-.13);
+  }
   await page.keyboard.press("Tab");
   assert.ok(await page.evaluate(()=>__OF__.pause.open));
   await page.keyboard.press("Tab");
