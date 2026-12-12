@@ -1,0 +1,28 @@
+#lunar {display:none;position:fixed;inset:0;pointer-events:none;color:#f6f8ff;font:600 14px/1.55 system-ui}
+.lunar #lunar {display:block}
+body.lunar #hud > :not(#pause,#flight-start),body.lunar .ledger,body.lunar:has(#pause:not(.hidden)) #lunar {display:none!important}
+#lunar .location,#lunar .payload,#lunar .instruction,#lunar .palette,#lunar .markers span {
+  position:absolute;padding:10px 16px;border-radius:7px;background:#061725eb;
+  box-shadow:0 3px 15px #050c1633;border:1px solid #7fbed048
+}
+#lunar .location {top:16px;left:16px}
+#lunar .payload {top:16px;right:16px;text-align:right;max-width:32vw}
+#lunar b {color:#7ce6ff;font:700 13px monospace;letter-spacing:.07em}
+#lunar .instruction,#lunar .palette {left:50%;transform:translateX(-50%);text-align:center}
+#lunar .instruction {bottom:86px;max-width:92vw;width:max-content;color:#ffdb9b}
+#lunar small {display:block;color:#c5ddef;font-weight:500;font-size:13px}
+#lunar .palette {display:flex;gap:4px;bottom:16px;padding:5px;font-size:13px;white-space:nowrap}
+#lunar .palette span {padding:8px 12px;border-radius:4px}
+#lunar .palette b {margin-right:5px}
+#lunar .current {background:#174667;outline:1px solid #7ce6ff}
+#lunar .markers span {transform:translate(-50%,-50%);font:600 11px monospace;color:#ffdb9b;padding:5px 8px;white-space:nowrap}
+#lunar .aim {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;width:11px;height:11px;border:2px solid #abf6ff;box-shadow:0 0 4px #111}
+#lunar:not(.piloting) > :not(.payload,.location) {display:none}
+@media(max-width:800px) {
+  #lunar {font-size:12px}
+  #lunar .location,#lunar .payload {max-width:42vw;padding:6px}
+  #lunar .palette {flex-wrap:wrap;justify-content:center;width:93%;font-size:11px}
+  #lunar .palette span {padding:4px}
+  #lunar .instruction {bottom:94px}
+  .lunar #flight-start {top:90px}
+}

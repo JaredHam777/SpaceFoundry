@@ -119,7 +119,7 @@ export class BuildSystem {
     if (!target) return;
     const color = reason ? INVALID : REMOVE;
     const tint = mesh => {
-      if (!mesh.isMesh || mesh.material.userData.constructing) return;
+      if (!mesh.isMesh || !mesh.material.color || mesh.material.userData.constructing) return;
       this.highlight.set(mesh,mesh.material);
       mesh.material = mesh.material.clone();
       mesh.material.color.lerp(color,.78);

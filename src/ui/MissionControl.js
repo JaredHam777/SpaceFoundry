@@ -98,6 +98,10 @@ export class MissionControl {
     }
     if(action==="dispatch" && c.dispatch(key)) {
       this.sound?.play("build");
+      if(c.state.site===2 && ["land","base"].includes(key)) {
+        this.lunar.prepare(c.state.job);
+        return this.close();
+      }
       if(c.state.job.target!=null || ["recover","shelter","ring"].includes(key)) return this.close();
     }
     if(action==="more" || action==="less") {
@@ -165,7 +169,8 @@ export class MissionControl {
     return (s.job?`<progress value="${s.job.seconds-s.job.left}" max="${s.job.seconds}"></progress>`:"")+
       '<div class="orders">'+c.missions().filter(m=>m.device===device).map(m=>{
         if(m.target!=null && !this.known(m.target)) return '<div class="unknown">? &nbsp; Uncharted destination</div>';
-        return button("dispatch/"+m.id,`<b>${m.title}</b><small>${m.seconds}s · ${goods(m.cost)||"Solar powered"}</small>${m.reason?`<em>${m.reason}</em>`:""}`,!!m.reason);
+        const duration=s.site===2 && ["land","base"].includes(m.id)?"22s":m.seconds+"s";
+        return button("dispatch/"+m.id,`<b>${m.title}</b><small>${duration} · ${goods(m.cost)||"Solar powered"}</small>${m.reason?`<em>${m.reason}</em>`:""}`,!!m.reason);
       }).join("")+"</div>";
   }
   known(i) {
@@ -205,6 +210,7 @@ export class MissionControl {
     if(!deposits[this.c.state.site]) return "<h2>Awaiting a landing site</h2>";
     const lab=this.c.state.bases[this.c.state.site]===undefined;
     return `<h2>Surface expedition</h2><p>Ascent included • ${this.c.capacity()} kg cargo. Sector 01 has ${this.c.material(0)}.</p>
+      ${this.c.state.site===2?"<p>KIT will latch underneath the lander and descend through the bay. On Luna, fly to flagged deposits, build with station stock and return to the lander to ascend.</p>":""}
       ${lab?`<p>Take a field lab to transmit data. Make components in an Assembler and buy a processor at the Freight Terminal for ${imports.processor[1]} credits.</p>`:""}
       ${this.orders("lander")}`;
   }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { Campaign, tech } from "../src/sim/Campaign.js";
+import { construct, dismantle, updateMoon } from "../src/sim/Moon.js";
 
 const machine=defId=>({userData:{defId}});
 const c=new Campaign({},[machine("lab")]);
@@ -65,3 +66,30 @@ assert.match(route.objective(),/Ascend/);
 route.surface("return");
 assert.match(route.objective(),/Vacuum sintering/);
 console.log("Passed Luna research, launch requirements and surface guidance.");
+
+const outpost=new Campaign({steel:12,aluminum:18,components:2,iron:5},[]);
+const moon=outpost.state;
+moon.site=2;
+moon.flight={kit:true,cargo:{}};
+assert.equal(construct(outpost,"lab",0,0,0),false);
+assert.ok(construct(outpost,"lab",12,-28,0));
+assert.equal(moon.bases[2],1);
+assert.equal(moon.moon.buildings.length,1);
+assert.ok(!construct(outpost,"solar",12,-28,0));
+assert.ok(!construct(outpost,"drill",9,9,0));
+assert.ok(construct(outpost,"drill",-8,-11,0));
+assert.ok(construct(outpost,"relay",10,9,0));
+assert.equal(updateMoon(moon,10),0);
+assert.ok(construct(outpost,"solar",-14,8,0));
+assert.equal(outpost.r.steel,0);
+assert.equal(updateMoon(moon,20),1);
+const [lab,drill,,array]=moon.moon.buildings;
+assert.equal(drill.stock,10);
+updateMoon(moon,100);
+assert.equal(drill.stock,40);
+assert.ok(!dismantle(outpost,lab));
+assert.ok(dismantle(outpost,array));
+assert.ok(!dismantle(outpost,array));
+assert.equal(outpost.r.steel,4);
+assert.equal(updateMoon(moon,1),0);
+console.log("Passed lunar build costs, placement, extractor storage, power and refunds.");

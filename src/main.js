@@ -1,4 +1,5 @@
 import { holdDisplay } from "./ui/Inventory.js";
+import { LunarFlight } from "./world/LunarFlight.js";
 import { PipeView } from "./world/PipeView.js";
 import { connect, connected, wallConnect } from "./sim/Pipes.js";
 import { chooseGame } from "./ui/StartMenu.js";
@@ -410,8 +411,9 @@ const radio=mission.radio=new Radio(campaign,open=>{
 });
 const usingCursor = () => radio.modal || buildMenu.open || machinePanel.open || mission.open || pause.open;
 const walk=new Walk(campaign,input,sound,mission);
+const lunar=mission.lunar=new LunarFlight(campaign,input,sound,scene,camera,checkpoint);
 const mouseLook = enableMouseLook(canvas, {
-  look:(yaw,pitch)=>(walk.active?walk:flightView).look(yaw,pitch)
+  look:(yaw,pitch)=>(lunar.active?lunar:walk.active?walk:flightView).look(yaw,pitch)
 }, usingCursor);
 mission.land=()=>{
   walk.base.orbit=false;
@@ -438,6 +440,11 @@ function updateCamera() {
 
 canvas.addEventListener("mousedown", e => {
   if (walk.active || usingCursor() || expedition.travelling) return;
+  if(lunar.active) {
+    if(e.button===2 && lunar.landed) lunar.select(null);
+    else if(e.button===0 && lunar.landed && lunar.mode) lunar.act();
+    return;
+  }
   if(pipes.active) {
     if(e.button===2) return pipes.cancel();
     if(e.button!==0 || document.pointerLockElement!==canvas) return;
@@ -502,6 +509,12 @@ addEventListener("keydown", e => {
   if (mission.open) {
     if(escape || action==="mission" || action==="interact") mission.close();
     return;
+  }
+  if(lunar.active) {
+    e.preventDefault();
+    if(action==="pause" || escape && !lunar.mode) return pauseGame();
+    if(action==="music" || action==="effects") return sound.toggle(action);
+    return lunar.key(e.code,action);
   }
   if(pipes.active) {
     if(escape) return pipes.cancel();
@@ -625,6 +638,10 @@ addEventListener("keydown", e => {
   }
 });
 addEventListener("wheel", (e) => {
+  if(lunar.active) {
+    if(!usingCursor()) lunar.wheel(e.deltaY);
+    return;
+  }
   if(walk.active) return;
   if (build.active && !usingCursor()) build.rotate(e.deltaY > 0 ? 1 : -1);
   else if (!usingCursor() && !flightView.firstPerson && e.target === canvas) {
@@ -640,7 +657,7 @@ function frame() {
   const elapsed = clock.getDelta();
   const dt = Math.min(elapsed, 0.1);
 
-  radio.update(!!(pause.open || mission.open || machinePanel.open || buildMenu.open || expedition.travelling || docking || construction.active || build.active || build.editing));
+  radio.update(!!(pause.open || lunar.active || mission.open || machinePanel.open || buildMenu.open || expedition.travelling || docking || construction.active || build.active || build.editing));
   if (pause.open || radio.modal) return;
   const installed=construction.active ? build.built.slice(0,-1) : build.built;
   campaign.built=installed;
@@ -659,6 +676,12 @@ function frame() {
   mission.update();
   if(buildMenu.open) buildMenu.refresh();
   expedition.update(dt,installed);
+  if(lunar.active) {
+    meter(false);
+    expedition.beacon.hidden=true;
+    lunar.render(renderer,dt,destination.bodies[2]);
+    return;
+  }
   document.body.classList.toggle("walking",!!walk.active);
   if(walk.active) {
     sound.burn(0);

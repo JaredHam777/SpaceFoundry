@@ -1,4 +1,5 @@
 import { laterComplete, laterGoal, laterMissions } from "./Lumen.js";
+import { updateMoon } from "./Moon.js";
 
 export const sites = ["Earth", "Kestrel • asteroid", "Luna", "Jupiter", "Europa", "Lumen"];
 export const imports = {
@@ -289,7 +290,13 @@ export class Campaign {
       s.flags.jovian=true;
       s.data+=35;
     }
-    if(["base","land"].includes(m.id)) s.flight={kit:m.id==="base",sector:0,cargo:{}};
+    if(["base","land"].includes(m.id)) {
+      s.flight={kit:m.id==="base",sector:0,cargo:{}};
+      if(s.site===2 && m.bay) {
+        const {bay,origin,heading,side}=m;
+        Object.assign(s.flight,{phase:"descent",elapsed:0,bay,origin,heading,side});
+      }
+    }
   }
   surface(action,sector) {
     const s=this.state, f=s.flight;
@@ -341,7 +348,7 @@ export class Campaign {
       }
     } else s.extension=Math.max(0,(s.extension||0)-dt/3);
     const remote=Object.values(s.bases).reduce((sum,i)=>sum+(i===1?2:1),0);
-    this.stream=power*this.count("survey")*(.5+s.site*.25)+remote*(s.learned.relay?2:1);
+    this.stream=power*this.count("survey")*(.5+s.site*.25)+remote*(s.learned.relay?2:1)+updateMoon(s,dt);
     s.data+=dt*this.stream;
     const labs=this.count("lab");
     this.bank=250+50*Math.max(0,labs-1);

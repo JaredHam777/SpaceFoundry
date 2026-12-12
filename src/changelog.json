@@ -1,5 +1,16 @@
 [
   {
+    "id": "0.14.0",
+    "date": "2026-12-12",
+    "title": "Boots off the ground",
+    "changes": [
+      "Watch KIT latch under the lander, pass through the lower airlock and descend to Shackleton.",
+      "Fly around the Moon with your usual controls. Use Q or 1–4 to choose a facility, scroll to rotate and press E to build.",
+      "Place your field lab, power relay dishes and extractors with solar arrays, and return to the same base on later trips.",
+      "Press E by an orange flag to collect samples or beside the lander to return to orbit."
+    ]
+  },
+  {
     "id": "0.13.0",
     "date": "2026-12-12",
     "title": "Pipes and departure checklists",

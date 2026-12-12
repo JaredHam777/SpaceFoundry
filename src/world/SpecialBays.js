@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { dropBay } from "./DropBay.js";
 import { createBay } from "./Station.js";
 
 function part(root,shape,color,x,y,z,lit=false) {
@@ -71,6 +72,7 @@ export function terminal(title) {
 }
 
 export function specialist(id,name,tint) {
+  if(id==="lander") return dropBay();
   const bay=createBay();
   bay.userData.specialist=true;
   for(const side of [-1,1]) for(const x of [-2,2]) {
@@ -99,14 +101,6 @@ export function specialist(id,name,tint) {
       } else {
         box(rack,3.2,2.2,.94,ink,0,0,.09);
         for(let j=0;j<6;j++) box(rack,.36,.19,.18,gold,j*.45-1.1,-.75,.57);
-      }
-    } else if(id==="lander" && x>0) {
-      drum(rack,.56,.86,.78,shell,0,.19,.05);
-      drum(rack,.57,.57,.16,ink,0,.64,.05);
-      drum(rack,.3,.5,.43,gold,0,-.41,.05);
-      for(const d of [-1,1]) {
-        box(rack,.1,1.22,.11,shell,d*.88,-.57,.39).rotation.z=d*.48;
-        box(rack,.43,.08,.38,gold,d*1.17,-1.06,.39);
       }
     } else if(["lab","survey","observatory"].includes(id)) {
       for(let i=-2;i<=2;i++) {

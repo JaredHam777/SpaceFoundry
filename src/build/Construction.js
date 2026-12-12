@@ -87,7 +87,7 @@ export class Construction {
     this.inverse = new THREE.Quaternion();
   }
 
-  start(mesh, anchor) {
+  start(mesh, anchor, stationaryOrigin) {
     this.cancel();
     if (!mesh) return;
     this.active = true;
@@ -115,7 +115,7 @@ export class Construction {
     this.duration = THREE.MathUtils.clamp(this.height * .43, 1.6, 3);
 
     // Approach the near opening or mounting face from the original side.
-    const position = this.player.group.position;
+    const position = stationaryOrigin ?? this.player.group.position;
     const target = anchor?.dir ? anchor.position : this.center;
     const toward = target.clone().sub(position);
     const distance = toward.length();
@@ -123,6 +123,10 @@ export class Construction {
     this.work = position.clone().addScaledVector(toward.normalize(), distance - standOff);
     this.travel.subVectors(this.work, position);
     this.approach = THREE.MathUtils.clamp(this.travel.length() / 3, .35, 1);
+    if (stationaryOrigin) {
+      this.work.copy(position);
+      this.approach = 0;
+    }
     this.player.velocity.setScalar(0);
     this.contact.copy(this.center).addScaledVector(this.axis, this.bottom - this.center.dot(this.axis));
     this.ray.ray.direction.subVectors(this.center, this.work).projectOnPlane(this.axis).normalize();

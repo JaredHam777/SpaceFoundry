@@ -1,0 +1,180 @@
+import * as T from "three";
+
+export const white=0xdadddc, graphite=0x24303c, amber=0xf29527, cyan=0x62edff, black=0x0d151e;
+export const v=(...a)=>new T.Vector3(...a);
+const up=v(0,1,0);
+const materials=new Map();
+function part(root,geometry,color,x,y,z,lit=false) {
+  const key=color+(lit?"L":"");
+  if(!materials.has(key)) materials.set(key,lit?new T.MeshBasicMaterial({color,toneMapped:false}):
+    new T.MeshStandardMaterial({color,metalness:color===white?.18:.42,roughness:.48}));
+  const m=new T.Mesh(geometry,materials.get(key));
+  m.castShadow=m.receiveShadow=!lit;
+  m.position.set(x,y,z);
+  root.add(m);
+  return m;
+}
+export const box=(root,w,h,d,...a)=>part(root,new T.BoxGeometry(w,h,d),...a);
+export const drum=(root,r,b,h,...a)=>part(root,new T.CylinderGeometry(r,b,h,16),...a);
+export function rod(root,a,b,r,color,lit) {
+  const axis=b.clone().sub(a), mid=a.clone().lerp(b,.5);
+  const m=drum(root,r,r,axis.length(),color,...mid,lit);
+  m.quaternion.setFromUnitVectors(up,axis.normalize());
+  return m;
+}
+function hoop(g,r,y,tint,width=.055,lit=false) {
+  const m=part(g,new T.TorusGeometry(r,width,8,64),tint,0,y,0,lit);
+  m.rotation.x=Math.PI/2;
+  return m;
+}
+
+// Origin is KIT's centre while secured to the ventral clamp.
+function descentStage() {
+  const g=new T.Group();
+  g.name="Descent stage";
+  drum(g,1.03,.78,.32,graphite,0,.78,0);
+  drum(g,1.06,1.06,.29,amber,0,1.06,0);
+  drum(g,.97,1.05,.77,white,0,1.57,0);
+  drum(g,.78,.99,.22,graphite,0,2.06,0);
+  drum(g,.52,.65,.15,white,0,2.23,0);
+  for(const s of [-1,1]) {
+    drum(g,.092,.11,.34,graphite,.46*s,2.35,0);
+    drum(g,.042,.042,.16,white,.46*s,2.54,0);
+    drum(g,.06,.06,.06,cyan,.46*s,2.65,0,true);
+    box(g,.69,.5,.13,graphite,0,1.61,s*.99);
+    box(g,.55,.36,.14,0x466982,0,1.61,s*1.012);
+    box(g,.5,.04,.15,cyan,0,1.74,s*1.02,true);
+    for(const x of [-.38,.38]) box(g,.052,.72,.13,amber,x,1.61,s*.957);
+  }
+  drum(g,.51,.49,.16,black,0,.57,0);
+  hoop(g,.47,.50,cyan,.043,true);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    const panel=new T.Group();
+    panel.rotation.y=a;g.add(panel);
+    box(panel,.036,.98,.048,graphite,.25,1.46,.966);
+    box(panel,.28,.14,.08,graphite,0,1.58,1);
+    box(panel,.21,.037,.085,i%3?amber:cyan,0,1.58,1.01,true);
+    if(i%3===0) box(panel,.22,.25,.23,amber,0,.51,.55);
+  }
+  for(const s of [-1,1]) {
+    const x=s*1.21;
+    drum(g,.27,.29,.96,graphite,x,1.34,0);
+    drum(g,.28,.28,.42,white,x,1.41,0);
+    drum(g,.17,.35,.51,0x795032,x,.65,0);
+    drum(g,.34,.35,.07,black,x,.40,0);
+    const exhaust=drum(g,.24,.005,1,cyan,x,-.1,0,true);
+    exhaust.material=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:"varying float height; void main(){height=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:"varying float height; void main(){gl_FragColor=vec4(mix(vec3(.06,.25,1.),vec3(.72,.96,1.),height),height*height);}"
+    });
+    exhaust.name="Braking jet";
+    exhaust.userData.trim=true;
+    exhaust.raycast=()=>{};
+    exhaust.visible=false;
+    for(const side of [-1,1]) {
+      const leg=new T.Group();
+      leg.name="Folding leg";
+      leg.position.set(.72*s,1.22,.65*side);
+      leg.rotation.y=Math.atan2(s,side);
+      g.add(leg);
+      rod(leg,v(),v(.0,-2.69,.85),.09,graphite);
+      rod(leg,v(0,-.14,.04),v(0,-1.42,.45),.15,white);
+      rod(leg,v(0,-.72,-.28),v(0,-2,.64),.055,amber);
+      drum(leg,.22,.28,.1,amber,0,-2.69,.85);
+    }
+  }
+  return g;
+}
+
+// A continuous tube with a cut-out in the keel and two independent gates.
+// The stowed vehicle leaves a full-height transit aisle underneath.
+export function dropBay() {
+  const g=new T.Group();
+  g.userData.specialist=true;
+  const n=32;
+  for(let i=0;i<n;i++){
+    const a=(i+.5)*Math.PI*2/n;
+    const y=-Math.cos(a),z=Math.sin(a);
+    const cut=y<0 && Math.abs(z)<.65;
+    for(const x of (cut?[-3.18,3.18]:[-2,2])) {
+      const length=cut?1.64:4;
+      box(g,length,.58,.83,white,x,4.02*y,4.02*z).rotation.x=-a;
+      box(g,length,.048,.045,graphite,x,3.73*y,3.73*z).rotation.x=-a;
+      if(i%4===2) {
+        box(g,length*.68,.07,.18,graphite,x,3.68*y,3.68*z).rotation.x=-a;
+        box(g,length*.61,.08,.09,cyan,x,3.66*y,3.66*z,true).rotation.x=-a;
+      }
+    }
+  }
+  for(const side of [-1,1]){
+    for(const x of [side*3.92,side*2.46]) {
+      const rib=part(g,new T.TorusGeometry(3.68,.125,8,48),graphite,x,0,0);
+      rib.rotation.y=Math.PI/2;
+    }
+    box(g,1.65,.26,5.96,graphite,side*3.175,-1.72,0);
+    box(g,1.62,.08,5.97,white,side*3.175,-1.55,0);
+    for(let i=-6;i<=6;i++) box(g,.83,.022,.036,graphite,side*3.16,-1.5,i*.4);
+    box(g,4.75,.21,.91,graphite,0,-1.67,side*2.84);
+    box(g,4.8,1.86,.22,white,0,-2.49,side*2.58);
+    box(g,4.56,.06,.12,amber,0,-1.52,side*2.52);
+    for(const x of [-1.88,1.88]) {
+      box(g,.14,.95,.14,amber,x,-1.04,side*2.5);
+      box(g,.42,1.1,.48,graphite,x,1.92,side*2.84);
+    }
+    box(g,3.91,.08,.08,amber,0,-.61,side*2.5);
+    box(g,1.68,.31,1.54,graphite,0,2.24,side*2.61);
+    const support=box(g,.53,.23,1.71,amber,0,2.26,side*1.72);
+    support.name="Dock boom "+side;
+    for(const [y,name] of [[-1.65,"Inner"],[-5.5,"Outer"]]){
+      const leaf=new T.Group();
+      leaf.name=name+" gate "+side;
+      g.add(leaf);
+      leaf.position.set(0,y,side*1.21);
+      box(leaf,4.82,.19,2.42,graphite,0,0,0);
+      for(const x of [-1.54,0,1.54]) box(leaf,1.48,.22,2.18,0x495868,x,0,0);
+      for(let i=-8;i<=8;i++) box(leaf,.14,.24,.25,i%2?amber:black,i*.26,0,-side*1.05).rotation.y=.4;
+    }
+    box(g,.2,3.95,5,graphite,side*2.47,-3.58,0);
+    for(const x of [-1,1]) {
+      box(g,.045,3.45,.097,cyan,x*2.36,-3.58,side*1.62,true);
+      box(g,.12,3.7,.16,amber,x*2.34,-3.58,side*1.96);
+    }
+    box(g,5.1,3.95,.22,graphite,0,-3.58,side*2.49);
+    for(let i=-2;i<=2;i++){
+      box(g,.91,3.48,.08,0x596572,i*.94,-3.55,side*2.36);
+      box(g,.09,2.27,.1,cyan,i*.94,-3.55,side*2.31,true);
+    }
+  }
+  hoop(g,2.24,-1.5,amber,.065);
+  hoop(g,2.10,-1.5,cyan,.025,true);
+  const ship=descentStage();
+  ship.position.y=.51;
+  g.add(ship);
+  rig(g,0,0,0,0,0);
+  return g;
+}
+
+export function rig(bay,inner,outer,release,legs,thrust) {
+  for(const s of [-1,1]){
+    for(const [name,t] of [["Inner",inner],["Outer",outer]]) {
+      const gate=bay.getObjectByName(name+" gate "+s);
+      gate.scale.z=1-.99*t;
+      gate.position.z=s*(1.21+1.2*t);
+    }
+    bay.getObjectByName("Dock boom "+s).position.z=s*(1.72+release*.99);
+  }
+  const ship=bay.getObjectByName("Descent stage");
+  for(const m of ship.children) {
+    if(m.name==="Folding leg") {
+      m.scale.y=.21+.79*legs;
+      m.scale.z=.32+.68*legs;
+    }
+    if(m.name==="Braking jet") {
+      m.visible=thrust>0;
+      m.scale.y=thrust;
+      m.position.y=.38-thrust*.5;
+    }
+  }
+}
