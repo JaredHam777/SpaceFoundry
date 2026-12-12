@@ -57,7 +57,7 @@ export class Radio {
     this.replay=replay;
     this.index=replay?0:this.c.state.story.line;
     this.lines=chapters[id][3];
-    this.modal=replay || id!=="earth" && !id.startsWith("field_");
+    this.modal=replay || id!=="earth" && id!=="flare" && !id.startsWith("field_");
     this.el.hidden=false;
     this.el.classList.toggle("cinema",this.modal);
     if(this.modal) this.focus(true);

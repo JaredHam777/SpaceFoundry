@@ -75,6 +75,8 @@ html, body {
   border-radius: 3px;
   overflow: hidden;
 }
+#hud-water-fill { background: linear-gradient(90deg,#267dbe,#71dcff); }
+#hud-fuel-fill { background: linear-gradient(90deg,#cc721e,#ffd675); }
 .fill {
   height: 100%;
   width: 0%;

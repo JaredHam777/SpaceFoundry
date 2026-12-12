@@ -58,7 +58,7 @@ export class Campaign {
     // Restore the archive for stations that predate the campaign dialogue.
     const reached=Math.max(s.site,s.farthest||0);
     const log=["earth"];
-    if(reached>=1) log.push("flare");
+    if(reached>=2) log.push("flare");
     if(s.flags.mined) log.push("stone");
     if(reached>=2) log.push("luna");
     if(reached>=3) log.push("jupiter");
@@ -98,6 +98,17 @@ export class Campaign {
   }
   get holdLimit() { return 60; }
   get carried() { return Object.values(this.state.inventory).reduce((a,b)=>a+b,0); }
+  updateFlare(dt) {
+    const {site,story,job}=this.state;
+    if(!story || site!==1 || story.stage!=="outbound" || job?.target!=null) return 0;
+    if(this.away && story.log.includes("stone") && !story.log.includes("flare")) {
+      this.record("flare");
+      story.flareLeft=16;
+    }
+    if(!story.flareLeft) return 0;
+    story.flareLeft=Math.max(0,story.flareLeft-dt);
+    return 16-story.flareLeft;
+  }
   mine(dt) {
     const s=this.state;
     if(s.site!==1 || s.job) return 0;
@@ -185,7 +196,7 @@ export class Campaign {
       return list;
     }
     if(!site) {
-      const first=story && !story.log.includes("flare");
+      const first=story && !this.state.farthest;
       add("travel",first?"Export aluminum • depart for Kestrel":"Rendezvous with Kestrel","drive",10,first?{fuel:40,aluminum:10}:{fuel:40},"",1);
     }
     if(flags.mined && learned.logistics) add("mine","Dispatch mining ship","hangar",36,{});
@@ -224,7 +235,7 @@ export class Campaign {
     s.job=null;
     if(m.target!==null) { s.site=m.target; s.farthest=Math.max(s.site,s.farthest||0); }
     if(s.story) {
-      if(m.id==="travel" && m.target<=3) this.record(["","flare","luna","jupiter"][m.target]);
+      if(m.id==="travel" && (m.target===2 || m.target===3)) this.record(m.target===2?"luna":"jupiter");
       const milestone={recover:["pod","pod"],home:["gate","gate"],escape:["escaped","escape"]}[m.id];
       if(milestone) {
         s.story.stage=milestone[0];
@@ -329,6 +340,8 @@ export class Campaign {
       return this.count("drive")?"Dispatch the station to Kestrel":"Build Transfer Drive at an end window";
     }
     if(!s.flags.mined) return "Fly outside to Kestrel • hold Interact to mine";
+    if(s.site===1 && s.story?.log.includes("stone") && !s.story.log.includes("flare"))
+      return "Head outside for a second mining trip to Kestrel";
     if(!this.count("survey")) return "Install an Orbital Survey bay";
     if(!this.count("lab")) return "Build a Research Lab • use it to spend Science";
     if(!s.learned.descent) return !s.learned.metallurgy?"Interact with the Research Lab • Carbon metallurgy":"Use the lab to develop propulsion and assembly";

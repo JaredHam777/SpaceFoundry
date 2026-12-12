@@ -86,6 +86,18 @@ const assert=require("node:assert/strict");
     await page.locator('[data-start="continue"]').click({timeout:90000});
     await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
     assert.equal(await page.evaluate(()=>__OF__.station.solids.filter(o=>o.section.userData.retrofit).length),2);
+    await page.evaluate(()=>{
+      const {campaign:c,player,mission}=__OF__;
+      if(c.state.story.log.includes("flare")) throw Error("Storm on first arrival");
+      if(mission.radio.id) mission.radio.finish();
+      c.record("stone");
+      c.state.story.read=c.state.story.log.length;
+      player.group.position.set(0,14,0);
+    });
+    await page.waitForFunction(()=>__OF__.mission.radio.id==="flare");
+    assert.ok(await page.evaluate(()=>!__OF__.mission.radio.modal &&
+      __OF__.campaign.state.story.flareLeft>0 && !document.querySelector("#radio").style.backgroundImage));
+    await shot("solar-storm");
     assert.deepEqual(errors,[]);
     console.log("Passed retrofits, locked costs, concealed tech, freight confirmation, external burn and reload.");
   } finally { await browser.close(); }

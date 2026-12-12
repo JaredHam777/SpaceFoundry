@@ -31,6 +31,14 @@ assert.ok(first > 0 && first < .13, "no snap after orbit");
 for (let i = 0; i < 60; i++) tick(forward);
 assert.ok(Math.abs(tick(forward) - 2) < .001);
 assert.ok(drive.thrust > .99 && plume() > resting + .2);
+tick({...idle, forward:-1, strafe:1});
+assert.ok(!drive.jets.visible && drive.reverse.visible);
+drive.reverse.getMatrixAt(drive.reverse.count-1, slice);
+assert.ok(slice.elements[13]<0 && slice.elements[14]<-.8);
+tick();
+assert.ok(!drive.jets.visible && drive.reverse.visible, "no aft flash when reverse is released");
+tick(forward);
+assert.ok(drive.jets.visible && !drive.reverse.visible);
 const peak = plume();
 tick(forward);
 assert.notEqual(plume(), peak, "plume still animates at full throttle");
@@ -47,7 +55,7 @@ tick();
 assert.equal(drive.thrust, 0);
 for (const axis of ["up", "strafe", "forward"]) {
   tick({ ...idle, [axis]: -1 });
-  assert.ok(drive.thrust > .1);
+  assert.ok(Math.abs(drive.thrust - (1 - Math.exp(-18/60))) < 1e-6, "same motor response on each axis");
   drive.reset();
 }
 console.log("Passed drone steering, orbit handoff, angle wrap, thrust and plume response.");

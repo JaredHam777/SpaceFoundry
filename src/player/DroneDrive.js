@@ -4,7 +4,7 @@ import * as THREE from "three";
 // half turn. Stack soft camera-facing discs to keep the exhaust visible
 // both from the side and when looking straight into the bells.
 const SLICES = 12;
-function exhaust() {
+function exhaust(count = 3) {
   const material = new THREE.ShaderMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
@@ -28,7 +28,7 @@ function exhaust() {
         gl_FragColor = vec4(color, power * glow * glow * glow);
       }`,
   });
-  const jets = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, 3 * SLICES);
+  const jets = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, count * SLICES);
   jets.name = "Aft exhaust";
   jets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   jets.frustumCulled = false;
@@ -39,7 +39,20 @@ export class DroneDrive {
   constructor() {
     this.body = new THREE.Group();
     this.jets = exhaust();
-    this.body.add(this.jets);
+    this.reverse = exhaust(1);
+    this.reverse.name = "Reverse exhaust";
+    this.body.add(this.jets, this.reverse);
+    // A recessed forward-facing bell under the nose.
+    for (const [radius, depth, z, color] of [
+      [.139,.23,-.39,0x263342], [.126,.035,-.51,0xd98b38],
+      [.113,.044,-.54,0x111a26], [.074,.012,-.566,0x459dc7]
+    ]) {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,depth,24),
+        new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.35}));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0,-.34,z);
+      this.body.add(ring);
+    }
     this.slice = new THREE.Matrix4();
     this.time = 0;
     this.reset();
@@ -48,6 +61,7 @@ export class DroneDrive {
   reset() {
     this.heading = null;
     this.thrust = 0;
+    this.reverse.visible = this.jets.visible = false;
     this.body.rotation.set(0, 0, 0, "YXZ");
   }
 
@@ -64,10 +78,15 @@ export class DroneDrive {
     rot.set(THREE.MathUtils.damp(rot.x, .10 * up - .06 * forward, 9, dt),
       this.heading - yaw, THREE.MathUtils.damp(rot.z, bank, 9, dt), "YXZ");
 
-    const demand = Math.min(1, Math.abs(forward) + .7 * Math.hypot(strafe, up) + .4 * Math.abs(error));
+    const demand = Math.min(1, Math.hypot(forward, strafe, up) + .4 * Math.abs(error));
     this.thrust = THREE.MathUtils.damp(this.thrust, demand, demand > this.thrust ? 18 : 8, dt);
     this.time += dt;
-    for (let i = 0; i < 3; i++) {
+    // Let the nose plume fade on release without flashing the aft jets.
+    const reversing = forward < 0 || (this.reverse.visible && !forward && !strafe && !up && this.thrust > .01);
+    this.reverse.visible = reversing;
+    this.jets.visible = !reversing;
+    const jets = reversing ? this.reverse : this.jets;
+    for (let i = 0; i < (reversing ? 1 : 3); i++) {
       const angle = Math.PI / 2 + i * Math.PI * 2 / 3;
       const x = -Math.cos(angle) * .102 * 1.8, y = Math.sin(angle) * .102 * 1.8;
       const pulse = 1 + .065 * Math.sin(this.time * 34 + i * 2) + .035 * Math.sin(this.time * 51 + i);
@@ -76,10 +95,11 @@ export class DroneDrive {
         const t = s / SLICES;
         const size = s === 0 ? .32 + .14 * this.thrust : (.14 + .07 * this.thrust) * (1 - .6 * t);
         const power = (s === 0 ? .55 : .08) * (1 - t) * (.65 + 2.6 * this.thrust) * pulse;
-        this.slice.makeScale(size, power, 1).setPosition(x, y, .6 + length * t);
-        this.jets.setMatrixAt(i * SLICES + s, this.slice);
+        this.slice.makeScale(size, power, 1).setPosition(
+          reversing ? 0 : x, reversing ? -.34 : y, reversing ? -.575 - length * t : .6 + length * t);
+        jets.setMatrixAt(i * SLICES + s, this.slice);
       }
     }
-    this.jets.instanceMatrix.needsUpdate = true;
+    jets.instanceMatrix.needsUpdate = true;
   }
 }

@@ -12,6 +12,7 @@ export function createSkybox() {
     uniforms: {
       sunDir:{value:new THREE.Vector3()},
       strength:{value:1},
+      storm:{value:0}, flareTime:{value:0},
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -23,7 +24,7 @@ export function createSkybox() {
     fragmentShader: /* glsl */`
       varying vec3 vDir;
       uniform vec3 sunDir;
-      uniform float strength;
+      uniform float strength, storm, flareTime;
 
       float hash(vec3 p) {
         p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -65,6 +66,32 @@ export function createSkybox() {
         float angle=atan(dot(d,axis),dot(d,cross(axis,sunDir))+1e-7);
         float rays=pow(abs(cos(6.*angle)),32.)*exp(-r*26.)*.55;
         col+=strength*(vec3(1.,.69,.38)*(rim+rays)+vec3(1.25)*disc);
+        if(storm>0.) {
+          float t=flareTime;
+          float strand=noise(d*24.+t*.26);
+          float stream=noise(vec3(cos(angle)*14.,sin(angle)*14.,t*.34+strand));
+          float ray=pow(.5+.5*sin(angle*114.+strand*11.+t),6.)*stream;
+          col+=storm*vec3(1.,.19,.035)*exp(-r*3.)*(.12+.54*strand+.46*stream+.22*ray);
+          if(r<.42) {
+            vec2 p=vec2(dot(d,axis),dot(d,cross(axis,sunDir)));
+            float grain=noise(d*160.+t*.65);
+            float radius=.045+.022*storm;
+            float edge=r-radius+.004*(grain-.5);
+            float fire=exp(-max(edge,0.)*48.);
+            col+=storm*fire*vec3(3.,.7,.09)*(.7+grain+ray*.4);
+            col+=storm*vec3(1.4,1.1,.68)*(1.-smoothstep(-.012,.002,edge));
+            // Magnetic arcs lift off the limb in fine, moving filaments.
+            for(int i=0;i<3;i++){
+              float a=float(i)*2.24+.5;
+              vec2 u=vec2(cos(a),sin(a));
+              vec2 q=vec2(dot(p,u)-radius,dot(p,vec2(-u.y,u.x)));
+              q.y*=1.55;
+              float bend=length(q)-(.074+.033*sin(t*.85+a)+.012*strand);
+              float loop=abs(bend+.005*(grain-.5));
+              col+=storm*vec3(1.,.32,.06)*(exp(-loop*100.)*.85+exp(-loop*620.)*2.6)*(.3+grain);
+            }
+          }
+        }
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -75,3 +102,41 @@ export function createSkybox() {
   return mesh;
 }
 
+
+// Streaks travel away from the actual sun. Fade both ends of the volume
+// so particles can recycle without popping as KIT flies through them.
+export function createSolarWind() {
+  const count=1200;
+  const geometry=new THREE.BufferGeometry();
+  const positions=new THREE.BufferAttribute(new Float32Array(count*6),3);
+  const colors=new THREE.BufferAttribute(new Float32Array(count*6),3);
+  const seeds=Array.from({length:count},()=>({
+    x:Math.random()*80-40,y:Math.random()*80-40,
+    phase:Math.random(),speed:.24+Math.random()*.45
+  }));
+  geometry.setAttribute("position",positions);
+  geometry.setAttribute("color",colors);
+  const wind=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({
+    transparent:true,vertexColors:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false
+  }));
+  const axis=new THREE.Vector3(0,0,1);
+  wind.visible=false;
+  wind.frustumCulled=false;
+  wind.update=(origin,sun,time,strength)=>{
+    wind.visible=strength>0;
+    if(!wind.visible) return;
+    wind.position.copy(origin);
+    wind.quaternion.setFromUnitVectors(axis,sun);
+    wind.material.opacity=strength;
+    for(let i=0;i<count;i++) {
+      const {x,y,phase,speed}=seeds[i];
+      const u=(phase+time*speed)%1,z=40-80*u;
+      const light=Math.sin(Math.PI*u)*speed;
+      positions.setXYZ(2*i,x,y,z);
+      positions.setXYZ(2*i+1,x,y,z+speed*4);
+      colors.setXYZ(2*i,light,light*.52,light*.14);
+    }
+    positions.needsUpdate=colors.needsUpdate=true;
+  };
+  return wind;
+}

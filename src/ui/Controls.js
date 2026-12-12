@@ -74,7 +74,7 @@ export class PauseMenu {
   listen(action) {
     this.pending = action;
     byId("binding-hint").textContent = action
-      ? "Press a letter, arrow, Space, Ctrl or Shift. Esc cancels."
+      ? "Press a letter, arrow, Tab, Space, Ctrl or Shift. Esc cancels."
       : "Select a key to change it. Assigned keys swap places.";
     const list = byId("bindings");
     list.replaceChildren();

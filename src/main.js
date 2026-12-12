@@ -21,7 +21,7 @@ import { Input } from "./core/Input.js";
 import { Resources } from "./sim/Resources.js";
 import { HUD } from "./ui/HUD.js";
 import { BuildMenu, placementTarget } from "./ui/BuildMenu.js";
-import { createSkybox } from "./world/Skybox.js";
+import { createSkybox, createSolarWind } from "./world/Skybox.js";
 import { createEarth } from "./world/Earth.js";
 import { createStation } from "./world/Station.js";
 import { PlayerCore } from "./player/PlayerCore.js";
@@ -46,8 +46,11 @@ camera.position.set(0, 2, 20);
 
 // --- World ---
 const skybox = createSkybox();
+const solarWind = createSolarWind();
+scene.add(solarWind);
 scene.add(skybox);
 
+const stormLight = new THREE.Color(0xff843e);
 const sun = new THREE.DirectionalLight(0xfff4e0, 3.0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
@@ -450,6 +453,7 @@ canvas.addEventListener("mousedown", e => {
 });
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => {
+  if(e.code==="Tab" && !e.altKey && !e.metaKey && !e.ctrlKey && input.action("Tab") && (!usingCursor() || pause.open)) e.preventDefault();
   if (e.repeat || e.metaKey || e.altKey) return;
   if(radio.modal) {
     if(e.code==="Enter" || e.code==="Space") {
@@ -641,7 +645,13 @@ function frame() {
   skybox.material.uniforms.strength.value=orbit.solarFactor;
   sun.target.position.set(focus, THREE.MathUtils.clamp(player.group.position.y,bounds.min.y,bounds.max.y), THREE.MathUtils.clamp(player.group.position.z, bounds.min.z, bounds.max.z));
   sun.position.copy(sun.target.position).addScaledVector(orbit.sunDir, 65);
-  sun.intensity = 3.7 * orbit.solarFactor;
+  const flareTime=campaign.updateFlare(dt);
+  const storm=THREE.MathUtils.smoothstep(flareTime,0,2.4)*(1-THREE.MathUtils.smoothstep(flareTime,7,16));
+  skybox.material.uniforms.storm.value=storm;
+  skybox.material.uniforms.flareTime.value=flareTime;
+  solarWind.update(player.group.position,orbit.sunDir,flareTime,storm);
+  sun.color.setHex(0xfff4e0).lerp(stormLight,storm);
+  sun.intensity = 3.7 * orbit.solarFactor + storm*8;
   sun.target.updateMatrixWorld();
   earth.userData.updateSun(orbit.sunDir, dt);
   station.lightAisle(player.group.position);
@@ -688,7 +698,7 @@ function frame() {
       missionHint.until=performance.now()+2500;
     }
   }
-  sound.thrust(player.thrust,Math.hypot(intent.strafe,intent.up)*player.thrust);
+  sound.thrust(player.thrust);
   machinePanel.update();
   player.group.updateMatrixWorld();
   updateCamera();

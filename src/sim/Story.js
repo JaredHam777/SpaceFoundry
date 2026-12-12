@@ -9,7 +9,7 @@ export const chapters = {
     ["kit", "Nothing."],
     ["martin", "Terrible business sense."]
   ]],
-  flare: ["Two sunrises", "Kestrel asteroid", "flare", [
+  flare: ["Two sunrises", "Kestrel asteroid", "", [
     ["martin", "Kit, get behind the rock! Solar flare. You're right in its path."],
     ["kit", "Storm damage. Thirty thousand neural weights disagree with backup. The Hive has ordered a reset."],
     ["martin", "Can you hold off until we get that hand working?"],

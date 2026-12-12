@@ -25,7 +25,7 @@ export function paintBay(section,center) {
   const phase=Math.round((center.x+center.y+center.z)/8);
   const variant=((phase%3)+3)%3;
   // Clock the removable jacket by whole panel widths to stagger access ports.
-  shell.rotation.x=[0,4,-3][variant]*Math.PI/9;
+  shell.rotateX([0,4,-3][variant]*Math.PI/9);
   const start=[-2.5,.7,2.2][variant];
   const vertices=[],indices=[];
   for(const side of [-1,1]) for(const [offset,width] of [[0,.42],[.58,.105]]) {

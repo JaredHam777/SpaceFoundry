@@ -4,11 +4,11 @@ export const bindings = {
   turnLeft:["Turn left","ArrowLeft"], turnRight:["Turn right","ArrowRight"],
   view:["Change view","KeyV"], reset:["Reset core","KeyR"],
   build:["Build menu","KeyQ"], edit:["Edit mode","KeyF"], interact:["Interact","KeyE"],
-  mission:["Mission control","KeyT"], music:["Music","KeyM"], effects:["Effects","KeyN"], pause:["Pause","KeyP"],
+  mission:["Mission control","KeyT"], music:["Music","KeyM"], effects:["Effects","KeyN"], pause:["Pause","Tab"],
 };
 
 const keyName = code => code.replace(/^Key|^Arrow/,"").replace("Control","Ctrl ").replace("Shift","Shift ");
-const allowed = /^(Key[A-Z]|Space|Control(Left|Right)|Shift(Left|Right)|Arrow(Left|Right|Up|Down))$/;
+const allowed = /^(Key[A-Z]|Tab|Space|Control(Left|Right)|Shift(Left|Right)|Arrow(Left|Right|Up|Down))$/;
 const storageKey = "foundry.controls.v1";
 
 export class Input {
@@ -17,6 +17,7 @@ export class Input {
     this.defaults();
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
+      if(saved?.pause==="KeyP" && !Object.values(saved).includes("Tab")) saved.pause="Tab";
       const codes = Object.keys(bindings).map(action => saved?.[action]);
       if (saved && !saved.mission) {
         codes[Object.keys(bindings).indexOf("mission")]=saved.mission=[..."tyuiopasdfghjklzxcvbnmqwer"].map(k=>"Key"+k.toUpperCase()).find(code=>!codes.includes(code));

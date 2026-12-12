@@ -29,12 +29,13 @@ export function holdDisplay(player,c) {
   panel.id="hold-meter";
   panel.width=420;
   panel.height=112;
-  panel.style.cssText="position:absolute;left:50%;bottom:16%;transform:translateX(-50%);width:min(182px,35vw);border:1px solid #448293;border-radius:6px;pointer-events:none";
+  panel.style.cssText="position:absolute;left:50%;bottom:16%;transform:translateX(-50%);width:min(132px,25vw);border:1px solid #448293;border-radius:6px;pointer-events:none";
   document.getElementById("hud").append(panel);
   const map=new THREE.CanvasTexture(panel);
   map.colorSpace=THREE.SRGBColorSpace;
   const frame=new THREE.Mesh(new THREE.BoxGeometry(.98,.3,.16),new THREE.MeshStandardMaterial({color:0x263342,metalness:.46}));
-  frame.position.set(0,.335,.5);
+  frame.scale.set(.51,.51,.36);
+  frame.position.set(0,.395,.46);
   frame.rotation.x=-.48;
   const screen=new THREE.Mesh(new THREE.PlaneGeometry(.91,.245),new THREE.MeshBasicMaterial({map,toneMapped:false}));
   screen.position.z=.082;

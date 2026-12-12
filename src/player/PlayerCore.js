@@ -65,7 +65,8 @@ export class PlayerCore {
     }
 
     this.motion.update(dt, this.group.rotation.y, input);
-    if (this.drive) this.drive.emissiveIntensity = 1.5 + this.thrust * 6;
+    if (this.drive) this.drive.emissiveIntensity = this.motion.reverse.visible ? .1 : 1.5 + this.thrust * 6;
+    this.light.position.z = this.motion.reverse.visible ? -.9 : 1.6;
     this.light.intensity = 1.5 + this.thrust * 2.5;
   }
 

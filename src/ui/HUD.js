@@ -12,6 +12,8 @@ export class HUD {
       battery: document.getElementById("hud-battery"),
       batteryFill: document.getElementById("hud-battery-fill"),
       water: document.getElementById("hud-water"),
+      waterFill: document.getElementById("hud-water-fill"),
+      fuelFill: document.getElementById("hud-fuel-fill"),
       fuel: document.getElementById("hud-fuel"),
       money: document.getElementById("hud-money"),
       ore: document.getElementById("hud-ore"),
@@ -38,6 +40,9 @@ export class HUD {
       ? "linear-gradient(90deg,#1a7fa8,#4fd6ff)"
       : "linear-gradient(90deg,#a85c1a,#ffcf6b)";
 
+    // Stock has no hard cap. Keep each starting reserve as the full reference.
+    e.waterFill.style.width = Math.min(100, res.water / 500 * 100) + "%";
+    e.fuelFill.style.width = Math.min(100, res.fuel / 130 * 100) + "%";
     e.water.textContent = fmtMass(res.water);
     e.fuel.textContent = fmtMass(res.fuel);
     e.money.textContent = fmtMoney(res.money);

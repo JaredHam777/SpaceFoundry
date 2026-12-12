@@ -13,6 +13,11 @@ const assert = require("node:assert/strict");
       const {station,build,player,machinePanel,resources,camera} = window.__OF__;
       const g = player.group;
       const v = (...xyz) => g.position.clone().set(...xyz);
+      for(const {section} of station.solids) if(section.userData.vertical) {
+        const shell=section.getObjectByName("Hull jacket");
+        const axis=v(1,0,0).applyQuaternion(shell.quaternion);
+        if(axis.distanceTo(v(0,1,0))>1e-6) throw Error("Tilted shaft jacket");
+      }
       const machines = build.built.filter(m => m.userData.tag && m.userData.actualDraw > 0);
       for (const m of machines) {
         const socket = station.userData.sockets.find(s => s.center.equals(m.position));

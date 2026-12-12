@@ -38,7 +38,7 @@ const assert=require("node:assert/strict");
     await page.locator('[data-order="take/iron"]').click();
     assert.equal(await page.evaluate(()=>__OF__.campaign.carried),10);
     await page.keyboard.press("e");
-    await page.keyboard.press("p");
+    await page.keyboard.press("Tab");
     page.once("dialog",d=>d.accept("Backup"));
     await page.locator("#save-copy").click();
     await page.locator("#to-menu").click();
