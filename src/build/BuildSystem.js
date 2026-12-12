@@ -1,5 +1,5 @@
 import { PlacementCutaway } from "./PlacementCutaway.js";
-import { extent, moduleHalfSize } from "../world/Station.js";
+import { external, extent, moduleHalfSize } from "../world/Station.js";
 import { radius as coreRadius } from "../world/Collision.js";
 import { finishHardware } from "../world/Finishes.js";
 import * as THREE from "three";
@@ -63,7 +63,7 @@ export class BuildSystem {
   _buildSnapMarkers() {
     this.snapMarkers.clear();
     this.snapMarkers.visible = true;
-    const solar = this.currentId === "solar_panel";
+    const solar = external(this.currentId);
     this.markerMaterial.depthWrite = false;
     const machine = getBuildable(this.currentId).kind === "machine";
     for (const anchor of this.world.station.anchors(this.currentId)) {
@@ -143,6 +143,7 @@ export class BuildSystem {
     const mount = hit && station.mounts.find(m => m.owner === root && m.array?.userData.defId &&
       this.raycaster.ray.distanceToPoint(m.position) < .85 && hit.point.distanceTo(m.position) < 1.6);
     const candidate = mount?.array ?? root?.section ?? root;
+    this.convertTarget=station.solids.find(s=>s.section===candidate && s.id==="hull_segment" && !candidate.userData.specialist)?.section;
     const target = this.built.includes(candidate) ? candidate : null;
     const reason = target?.parent === station ?
       station.removalReason(target,player.group.position,this.built) : "";
@@ -150,6 +151,23 @@ export class BuildSystem {
     if (target !== this.editTarget) this._highlight(null,"");
     this.cutaway.update(mount,this.camera,station,this.built);
     this._highlight(target,reason || (target && this.world.campaign?.removal(target.userData.defId)) || "");
+  }
+
+  conversionReason() {
+    const w=this.world;
+    return w.station.retrofitReason(this.convertTarget,this.built,w.player.group.position) ||
+      w.campaign?.missing({steel:20,aluminum:10}) || "";
+  }
+
+  convert() {
+    if(!this.editing) return false;
+    this._updateEdit();
+    if(this.conversionReason()) return false;
+    this.clear();
+    this.world.station.retrofit(this.convertTarget);
+    finishHardware(this.convertTarget);
+    this.world.campaign?.adjust({steel:20,aluminum:10},-1);
+    return true;
   }
 
   dismantle() {
@@ -189,7 +207,7 @@ export class BuildSystem {
     body.traverse((o) => {
       if (o.isMesh) {
         o.geometry = o.geometry.clone();
-        if (def.id === "solar_panel") o.renderOrder = -2;
+        if (external(def.id)) o.renderOrder = -2;
         o.material = new THREE.MeshBasicMaterial({
           color: VALID,
           transparent: true,
@@ -205,7 +223,7 @@ export class BuildSystem {
       new THREE.EdgesGeometry(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2)),
       new THREE.LineBasicMaterial({ color: VALID, transparent: true, opacity: 0.9 })
     );
-    if (def.id === "solar_panel") box.renderOrder = -1;
+    if (external(def.id)) box.renderOrder = -1;
     group.add(box);
     group.userData.bodyForTint = body;
     group.userData.boxForTint = box;
@@ -229,7 +247,7 @@ export class BuildSystem {
 
     const def = getBuildable(this.currentId);
     if (def.kind === "module") {
-      const hull = def.id !== "solar_panel";
+      const hull = !external(def.id);
       const anchors = this.world.station.anchors(def.id);
       const anchor = anchors.find(a => {
         if (!hull) return a.position.distanceTo(point) < 2.4;
@@ -280,7 +298,7 @@ export class BuildSystem {
     if (!player) return "";
     const reason=this.world.campaign?.buildReason(def);
     if(reason) return reason;
-    if (def.id === "solar_panel" && station.insideHull(player.group.position)) {
+    if (external(def.id) && station.insideHull(player.group.position)) {
       return station.airlocks.length ? "Fly outside through an airlock" : "Build an airlock and fly outside";
     }
     if (def.kind === "machine" && !station.insideHull(player.group.position)) {
@@ -354,9 +372,18 @@ export class BuildSystem {
     const anchor = this.hologram.userData.anchor;
     if (def.kind === "module" && (!anchor || !this.world.station.destination(anchor,def.id).equals(pos))) return null;
     this.cutaway.clear();
-    const mesh = finishHardware(def.makeMesh(this.hologram.userData.vertical));
+    const mesh=this.install(def,pos,this.hologram.rotation.y,anchor,this.hologram.userData.vertical);
+    if(!mesh) return null;
+    this.world.campaign?.adjust(def.cost,-1);
+    this.hologram.userData.snappedPos = null;
+    this._buildSnapMarkers();
+    return mesh;
+  }
+
+  install(def,pos,yaw,anchor,vertical) {
+    const mesh = finishHardware(def.makeMesh(vertical));
     mesh.position.copy(pos);
-    mesh.rotation.y = this.hologram.rotation.y;
+    mesh.rotation.y = yaw;
     mesh.userData.defId = def.id;
     mesh.userData.half = mesh.userData.vertical ? moduleHalfSize(def.id,true) : def.half;
     mesh.userData.tag = (def.id === "drill" ? "SEP" : def.id.toUpperCase()) + "-" + String(this.nextTag++).padStart(3, "0");
@@ -370,10 +397,7 @@ export class BuildSystem {
       // Camera obstruction and picking both run before the next render.
       mesh.updateMatrixWorld(true);
     }
-    this.hologram.userData.snappedPos = null;
-    this.world.campaign?.adjust(def.cost,-1);
     this.built.push(mesh);
-    this._buildSnapMarkers();
     return mesh;
   }
 }

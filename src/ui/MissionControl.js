@@ -1,0 +1,212 @@
+import { sites, tech, imports, stockKeys, goods, deposits } from "../sim/Campaign.js";
+import { getBuildable } from "../build/Buildables.js";
+import { surfaceCamera } from "../world/Surface.js";
+import "./mission.css";
+
+const button=(action,label,disabled=false,active=false)=>`<button data-order="${action}" ${disabled?"disabled":""} class="${active?"chosen":""}">${label}</button>`;
+const num=n=>n.toFixed(1);
+const art=id=>`<img alt="" src="${import.meta.env.BASE_URL}catalog/${id}.webp">`;
+export const panels={console:"Flight",lab:"Research",industry:"Industry",freight:"Imports",lander:"Landing",hangar:"Mining",skimmer:"Skimming",auger:"Rig"};
+const titles={Flight:"Mission Control",Research:"Research Lab",Industry:"Industry Terminal",Imports:"Earth Freight",Landing:"Lander Bay",Mining:"Mining Hangar",Skimming:"Cloud Skimmer",Surface:"Lander uplink",Rig:"Asteroid Drill"};
+// Column and depth only. Lines, visibility and purchase checks use the same prerequisites.
+const layout={
+  metallurgy:[1,0],boring:[0,1],fabrication:[1,1],chemistry:[2,1],
+  logistics:[0,2],descent:[1,2],storage:[2,2],
+  sintering:[0,3],telemetry:[1,3],cargo:[2,3],
+  transfer:[0,4],relay:[1,4],cryogenics:[0,5],radiation:[0,6],deep:[0,7]
+};
+
+export class MissionControl {
+  constructor(campaign,renderer,onClose) {
+    this.renderer=renderer;
+    this.feed=document.createElement("canvas");
+    this.feed.className="landing-feed";
+    this.c=campaign;
+    this.onClose=onClose;
+    this.open=false;
+    this.tab="Flight";
+    this.el=document.createElement("div");
+    this.el.id="mission";
+    this.el.className="hidden";
+    this.el.innerHTML=`<section role="dialog" aria-label="Mission control">
+      <header><strong>MISSION CONTROL</strong><span></span>${button("close","Esc ×")}</header>
+      <main></main><footer></footer></section>`;
+    document.body.append(this.el);
+    this.main=this.el.querySelector("main");
+    this.el.onpointerdown=()=>{ this.pressed=true; };
+    window.addEventListener("pointerup",()=>{this.pressed=false;});
+    window.addEventListener("pointercancel",()=>{this.pressed=false;});
+    this.el.onclick=e=>{
+      const b=e.target.closest("button");
+      if(b && !b.disabled) this.order(...b.dataset.order.split("/"));
+    };
+  }
+  show(tab="Flight") {
+    this.tab=tab==="Landing" && this.c.state.flight?"Surface":tab;
+    this.open=true;
+    this.pending=null;
+    this.receipt="";
+    this.main.scrollTop=0;
+    this.el.classList.remove("hidden");
+    this.render();
+  }
+  order(action,key) {
+    const c=this.c;
+    if(action==="close") return this.close();
+    this.sound?.play("select");
+    if(action==="auto" && c.state.learned.logistics) c.state.auto=!c.state.auto;
+    if(action==="rig" && c.count("auger") && c.state.site===1 && !c.state.job) c.state.drilling=!c.state.drilling;
+    if(action==="node") this.selected=key;
+    if(action==="research" && c.research(key)) this.sound?.play("build");
+    if(action==="choose") { this.pending=key;this.receipt=""; }
+    if(action==="cancel") this.pending=null;
+    if(action==="buy" && this.pending===key && c.buy(key)) {
+      this.pending=null;
+      this.receipt="✓ Delivered "+imports[key][0]+" kg "+key+"   ·   −"+imports[key][1]+" cr";
+      this.sound?.play("build");
+    }
+    if(action==="dispatch" && c.dispatch(key)) {
+      this.sound?.play("build");
+      if(c.state.job.target!=null) return this.close();
+    }
+    if(action==="pause") {
+      const u=c.built[Number(key)].userData;
+      u.paused=!u.paused;
+    }
+    if(action==="surface") {
+      c.surface(key);
+      if(!c.state.flight) this.tab="Landing";
+    }
+    if(action==="sector") c.surface("move",Number(key));
+    this.render();
+  }
+  close() {
+    this.open=false;
+    this.el.classList.add("hidden");
+    this.onClose();
+  }
+  update() {
+    if(!this.open || this.pressed || performance.now()<this.next) return;
+    if(this.tab==="Landing" && this.c.state.flight) this.tab="Surface";
+    this.render();
+  }
+  render() {
+    this.next=performance.now()+300;
+    const c=this.c,s=c.state,r=c.r;
+    this.el.querySelector("header strong").textContent=titles[this.tab].toUpperCase();
+    this.el.querySelector("header span").textContent=this.tab==="Imports"?r.money.toLocaleString()+" credits":
+      this.tab==="Research"?Math.floor(s.science)+" Science":sites[s.site];
+    this.el.classList.toggle("on-surface",this.tab==="Surface");
+    const content=this[this.tab]();
+    // Preserve focus, held clicks and scrolling during live telemetry refreshes.
+    if(this.content!==content) {
+      const active=document.activeElement?.dataset.order;
+      const scroll=this.main.scrollTop;
+      this.main.innerHTML=content;
+      this.content=content;
+      if(this.tab==="Surface") {
+        const sector=s.flight.sector;
+        const here=s.bases[s.site]===sector;
+        const view=[s.site,sector,here].join();
+        if(this.view!==view) surfaceCamera(this.renderer,this.feed,s.site,sector,here);
+        this.view=view;
+        this.main.querySelector(".terrain").before(this.feed);
+      }
+      this.main.scrollTop=scroll;
+      if(active) this.main.querySelector(`[data-order="${active}"]`)?.focus({preventScroll:true});
+    }
+    const footer=this.el.querySelector("footer");
+    footer.textContent=this.tab==="Research"?
+      num(s.data)+" data   •   +"+num(c.stream)+" data/s   •   +"+num(c.rate)+" Science/s":
+      this.tab==="Imports"?this.receipt||"Select a shipment to review its price.":
+      this.tab==="Industry"?"Select Pause to reserve a machine’s inputs.":s.job?c.objective():"Station link active";
+  }
+  orders(device) {
+    const c=this.c,s=c.state;
+    return (s.job?`<progress value="${s.job.seconds-s.job.left}" max="${s.job.seconds}"></progress>`:"")+
+      '<div class="orders">'+c.missions().filter(m=>m.device===device).map(m=>{
+        if(m.target!=null && !this.known(m.target)) return '<div class="unknown">? &nbsp; Uncharted destination</div>';
+        return button("dispatch/"+m.id,`<b>${m.title}</b><small>${m.seconds}s · ${goods(m.cost)||"Solar powered"}</small>${m.reason?`<em>${m.reason}</em>`:""}`,!!m.reason);
+      }).join("")+"</div>";
+  }
+  known(i) {
+    const s=this.c.state;
+    return i<=Math.max(1,s.site,s.farthest||0) || !!s.learned[[null,null,"descent","transfer","radiation"][i]];
+  }
+  Flight() {
+    const c=this.c,s=c.state;
+    return `<div class="route">${sites.slice(0,Math.min(5,Math.max(2,s.site+2,(s.farthest||0)+2))).map((name,i)=>`<div class="${i===s.site?"here":this.known(i)?"":"dark"}"><i></i>${this.known(i)?name:"?"}</div>`).join("")}</div>
+    <h2>${c.objective()}</h2>
+    <p>${num(c.r.fuel)} kg fuel   ·   ${c.count("drive")?"Drive online":"Drive missing"}   ·   ${c.count("thruster")} thruster pods</p>
+    ${this.orders("drive")}`;
+  }
+  Landing() {
+    return deposits[this.c.state.site]?`<h2>Surface expedition</h2><p>Ascent included • ${this.c.capacity()} kg cargo. Deploy a field lab to send data, then return samples to orbit.</p>${this.orders("lander")}`:"<h2>Awaiting a landing site</h2>";
+  }
+  Skimming() {
+    return this.c.state.site===3?`<h2>Atmospheric sampling</h2><p>Recover 24 kg helium, 12 kg hydrogen and 35 data with a tethered balloon.</p>${this.orders("skimmer")}`:"<h2>Enter Jupiter orbit to deploy</h2>";
+  }
+  Mining() {
+    const s=this.c.state;
+    return `<h2>Kestrel supply route</h2><p>320 ore · 12 carbon · 25 silicon · 100 water · 800 credits</p>
+      ${this.orders("hangar")}<h3>Resupply</h3>${button("auto",s.auto?"Automatic • on":"Automatic • off",false,s.auto)}
+      <p>Launch after 60 seconds below 80 kg ore.</p>`;
+  }
+  Rig() {
+    const s=this.c.state;
+    return `<article><div><b>Asteroid Drill</b>${s.site!==1?"Out of range":s.drilling?"Extracting • "+Math.floor(s.cut||0)+" / 12 s":s.extension?"Retracting":"Ready at Kestrel"}</div>
+      ${button("rig",s.drilling?"Retract":"Deploy",s.site!==1||!!s.job,s.drilling)}</article>`;
+  }
+  Research() {
+    const c=this.c,s=c.state;
+    const keys=Object.keys(layout).filter(k=>c.visibleTech(k)||tech[k][2].some(parent=>c.visibleTech(parent)));
+    const rows=1+Math.max(...keys.map(k=>layout[k][1]));
+    const links=keys.map(k=>tech[k][2].filter(p=>keys.includes(p)).map(p=>{
+      const [x,y]=layout[p], [u,v]=layout[k];
+      const a=x*100+50,b=u*100+50,mid=v*100;
+      return `<path d="M${a} ${y*100+74} V${mid-9} Q${a} ${mid} ${a+Math.sign(b-a)*9} ${mid} H${b-Math.sign(b-a)*9} Q${b} ${mid} ${b} ${mid+9} V${mid+24}" stroke="${s.learned[p]?"#58d8c3":"#40566a"}"/>`;
+    }).join("")).join("");
+    const selected=this.selected??keys.find(k=>c.visibleTech(k)&&!s.learned[k])??"metallurgy";
+    const [name,price,parents,,ids,desc]=tech[selected];
+    const reason=c.researchReason(selected);
+    return `<p>Orbital Survey and field labs send data. Powered research labs turn it into Science. More stored data speeds up research.</p>
+      <div class="science-layout"><div class="branches" style="height:${rows*104}px">
+      <svg viewBox="0 0 300 ${rows*100}" preserveAspectRatio="none" fill="none" stroke-width="1.4">${links}</svg>
+      ${keys.map(k=>{
+        const [x,y]=layout[k],known=c.visibleTech(k);
+        return `<div style="grid-column:${x+1};grid-row:${y+1}" class="${k===selected?"current":""}">${known?
+          button("node/"+k,tech[k][0]+"<small>"+(s.learned[k]?"✓ Complete":tech[k][1]+" Science")+"</small>",false,s.learned[k]):
+          '<div class="unknown">?</div>'}</div>`;
+      }).join("")}</div>
+      <aside>${ids.length?art(ids[0]):""}<h2>${name}</h2><p>${desc}</p>
+      ${parents.length?"<small>Requires "+parents.map(p=>tech[p][0]).join(" + ")+"</small>":""}
+      ${ids.length?"<h3>Unlocks</h3>"+ids.map(id=>getBuildable(id).name).join(" · "):""}
+      ${button("research/"+selected,reason||"Research • "+price+" Science",!!reason)}</aside></div>`;
+  }
+  stocks() {
+    return `<div class="stocks">${stockKeys.filter(k=>this.c.discovered(k)).map(k=>`<div>${k} <b>${num(this.c.r[k])}</b></div>`).join("")}</div>`;
+  }
+  Industry() {
+    return `<h2>Station inventory · kg</h2>${this.stocks()}${this.c.count("auger")?this.Rig():""}
+    <h3>Production lines</h3><p>Ore feeds separators, smelters and kilns. Pause a line to reserve its inputs. Dismantling returns all construction materials.</p>
+    ${this.c.built.map(({userData:u},i)=>{
+      const d=getBuildable(u.defId),p=d.process;
+      return p?`<article>${art(d.id)}<div><b>${d.name} · ${u.tag}</b><small>${goods(p.inputs??{[p.in]:1})} → ${goods(p.outputs??{[p.out]:1})}</small>${u.status} • ${num(u.throughput)} kg/min feed</div>${button("pause/"+i,u.paused?"Resume":"Pause")}</article>`:"";
+    }).join("")}`;
+  }
+  Imports() {
+    const c=this.c,k=this.pending;
+    return `<h2>Supply shipments</h2><p>Orders deliver directly to station storage.</p>
+      <div class="freight">${Object.entries(imports).filter(([id])=>c.discovered(id)).map(([id,[qty,price]])=>button("choose/"+id,
+        `<b>${id}</b><small>${qty} kg • ${price} cr</small>`,false,id===k)).join("")}</div>
+      ${k?`<article><div><b>Import ${imports[k][0]} kg ${k}?</b><small>${num(c.r[k])} kg aboard</small></div>${button("cancel","Cancel")}${button("buy/"+k,c.r.money<imports[k][1]?"Insufficient credits":"Confirm • "+imports[k][1]+" cr",c.r.money<imports[k][1])}</article>`:""}`;
+  }
+  Surface() {
+    const c=this.c,s=c.state,f=s.flight;
+    const i=f.sector;
+    return `<h2>${sites[s.site]} • lander uplink</h2><p>Select a sector to hop there. Sector 02 doubles field lab transmission. The station stays in orbit.</p>
+    <div class="terrain terrain-${s.site}">${deposits[s.site].map((name,j)=>button("sector/"+j,`<small>0${j+1} / ${c.material(j)}</small><b>${name}</b>${j===i?"▲ Lander ":""}${s.bases[s.site]===j?"◉ Lab online":""}`,false,i===j)).join("")}</div>
+    <div class="manifest"><b>Payload • ${c.capacity()-c.free()} / ${c.capacity()} kg</b><span>${f.kit?"Field lab (15 kg) · ":""}${goods(f.cargo)||"No samples"}</span></div>
+    <div class="orders">${f.kit?button("surface/deploy","Deploy field lab"):""}${button("surface/extract","Collect 10 kg "+c.material(i),c.free()<10)}${button("surface/return","Ascend and unload")}</div>`;
+  }
+}

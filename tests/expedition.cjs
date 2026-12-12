@@ -1,0 +1,85 @@
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict");
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
+  try {
+    const page=await browser.newPage({viewport:{width:1100,height:720},deviceScaleFactor:process.env.UI_SHOTS?1:.45});
+    page.setDefaultTimeout(90000);
+    const errors=[];
+    page.on("pageerror",e=>{errors.push(e.message);console.error(e.stack);});
+    page.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
+    const shot=async name=>{if(process.env.UI_SHOTS) await page.screenshot({path:"previews/"+name+".png"})};
+    await page.goto(process.env.TEST_URL||"http://127.0.0.1:5198/SpaceFoundry/");
+    await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
+    await page.evaluate(()=>{
+      const feedback=__OF__.campaign.feedback;
+      __OF__.campaign.feedback=null;
+      const {station,build,player,camera,campaign,resources}=__OF__;
+      const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+      function aim(from,to) {
+        camera.position.set(...from);player.group.position.copy(camera.position);
+        camera.lookAt(...to);camera.updateMatrixWorld();build.update();
+      }
+      function place(id,from,to) {
+        build.select(id);aim(from,to);
+        check(build.commit(),id+" "+build.result.reason);build.clear();
+      }
+      place("console",[2,0,0],[2,-.35,-3]);
+      build.setEditing(true);aim([-2,0,0],[-2,-.35,3]);
+      check(!build.convert(),"occupied bay converted");build.clear();
+      const before=station.userData.sockets.length;
+      build.setEditing(true);aim([8,0,0],[8,0,3]);
+      check(build.convert(),"seed tube failed "+build.conversionReason());
+      check(station.userData.sockets.length===before-4,"stale machine slots");
+      check(resources.steel===375,"incorrect conversion debit");
+      place("hull_segment",[8,0,0],[8,0,5]);
+      build.setEditing(true);aim([8,0,9],[5,0,9]);
+      check(build.convert(),"branch tube failed "+build.conversionReason());
+      place("lab",[8,0,0],[12,0,0]);
+      place("drive",[16,0,0],[20,0,0]);
+      place("freight",[-2,0,0],[-2,-.35,3]);
+      place("thruster",[2,0,-22],[2,0,-4]);
+      place("airlock",[-8,0,0],[-12,0,0]);
+      player.reset();
+      __OF__.campaign.feedback=feedback;
+      __OF__.buildMenu.show();
+    });
+    const lab=page.locator('[data-id="lab"]');
+    await lab.hover({timeout:75000});
+    assert.ok(await lab.isDisabled());
+    assert.match(await page.locator(".catalog-material.missing").innerText(),/processor/i);
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll(".build-card span")].every(s=>s.getBoundingClientRect().bottom<=s.parentElement.getBoundingClientRect().bottom+1)));
+    await shot("assembly-menu");
+    await page.evaluate(()=>{__OF__.buildMenu.close();__OF__.mission.show("Imports")});
+    assert.equal(await page.locator("[data-order='choose/shielding']").count(),0);
+    await page.locator("[data-order='choose/processor']").click();
+    assert.equal(await page.evaluate(()=>__OF__.resources.money),5000);
+    await shot("freight-review");
+    await page.locator("[data-order='buy/processor']").click();
+    assert.equal(await page.evaluate(()=>__OF__.resources.processor),1);
+    await page.evaluate(()=>__OF__.mission.show("Research"));
+    assert.equal(await page.locator(".branches .unknown").count(),3);
+    await page.evaluate(()=>{
+      const {campaign:c,mission}=__OF__;
+      c.state.learned={metallurgy:true,chemistry:true,fabrication:true,boring:true};
+      c.state.science=76;mission.render();
+    });
+    if(process.env.UI_SHOTS) await page.waitForTimeout(1700);
+    await shot("science-tree");
+    await page.evaluate(()=>{
+      const {campaign:c,mission}=__OF__;
+      c.state.learned={};c.state.science=0;mission.show("Flight");
+    });
+    await page.locator("[data-order='dispatch/travel']").click();
+    await page.waitForSelector("#transit:not([hidden])");
+    await shot("transfer-burn");
+    await page.evaluate(()=>{__OF__.campaign.state.job.left=.02});
+    await page.waitForFunction(()=>__OF__.campaign.state.site===1);
+    await page.evaluate(()=>__OF__.checkpoint());
+    await page.reload();
+    await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
+    assert.equal(await page.evaluate(()=>__OF__.station.solids.filter(o=>o.section.userData.retrofit).length),2);
+    assert.deepEqual(errors,[]);
+    console.log("Passed retrofits, locked costs, concealed tech, freight confirmation, external burn and reload.");
+  } finally { await browser.close(); }
+})();

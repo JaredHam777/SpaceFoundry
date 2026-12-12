@@ -9,6 +9,14 @@ export class MachinePanel {
     this.onClose = onClose;
     this.el = byId("machine-panel");
     this.machine = null;
+    this.toggle=document.createElement("button");
+    this.toggle.id="toggle-machine";
+    byId("machine-status").after(this.toggle);
+    this.toggle.onclick=()=>{
+      const u=this.machine.userData;
+      u.paused=!u.paused;
+      this.nextUpdate=0;
+    };
     byId("machine-panel-close").onclick = () => this.close();
     this.el.onclick = e => { if (e.target === this.el) this.close(); };
   }
@@ -20,7 +28,7 @@ export class MachinePanel {
     const def = getBuildable(machine.userData.defId);
     byId("machine-panel-title").textContent = def.name;
     byId("machine-tag").textContent = machine.userData.tag;
-    byId("machine-image").src = `${import.meta.env.BASE_URL}catalog/` + def.id + ".webp";
+    byId("machine-image").src = `${import.meta.env.BASE_URL}catalog/` + (def.art??def.id) + ".webp";
     const recipe = def.process;
     this.flows = [];
     const rows = (label, materials) => Object.entries(materials).map(([key, fraction]) => {
@@ -44,6 +52,7 @@ export class MachinePanel {
     if (!this.open || performance.now() < this.nextUpdate) return;
     this.nextUpdate = performance.now() + 150;
     const {status, throughput, actualDraw} = this.machine.userData;
+    this.toggle.textContent=this.machine.userData.paused?'Resume':'Pause';
     byId("machine-status").textContent = status;
     byId("machine-status").classList.toggle("running", status === "RUNNING");
     this.flows.forEach(({key,fraction}, i) => {

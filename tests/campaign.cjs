@@ -1,0 +1,168 @@
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict");
+
+function play() {
+  const {campaign:c,resources:r,build:b,orbit,station,player,camera,checkpoint,mission,expedition}=window.__OF__;
+  const check=(ok,msg)=>{if(!ok)throw Error(msg+" "+JSON.stringify(r));};
+  const wait=seconds=>{
+    for(let i=0;i<seconds*4;i++) {
+      orbit.update(.25);
+      for(const m of b.built) if(m.userData.defId==="auger") m.userData.enabled=c.state.drilling;
+      r.update(.25,orbit,b.built);
+      c.update(.25,r.throttle);
+    }
+  };
+  const until=(condition,msg)=>{
+    for(let i=0;i<2400 && !condition();i++)wait(1);
+    check(condition(),msg);
+  };
+  const research=id=>{
+    until(()=>!c.researchReason(id),id);
+    check(c.research(id),id);
+    check(!c.research(id),"duplicate unlock");
+  };
+  const dispatch=id=>{
+    check(c.dispatch(id),id+" "+JSON.stringify(c.missions()));
+    check(!c.dispatch(id),"duplicate launch");
+    wait(c.state.job.seconds);
+  };
+  let x=12;
+  let socket=0;
+  function place(id,rack=false) {
+    const s=station.userData.sockets[socket];
+    camera.position.set(rack?s.center.x:x-4,0,0);
+    player.group.position.copy(camera.position);
+    if(rack) camera.lookAt(s.position);
+    else camera.lookAt(x,0,0);
+    camera.updateMatrixWorld();
+    b.select(id);
+    b.update();
+    const mesh=b.commit();
+    check(mesh,id+" "+b.result.reason);
+    b.clear();
+    if(rack) socket++; else x+=8;
+  }
+  check(!c.dispatch("travel"),"No engine");
+  place("console",true);
+  b.select("lander"); b.update();
+  check(!b.commit() && b.result.reason.includes("Research"),"locked"); b.clear();
+  place("drive");
+  check(r.steel===355,"construction debit");
+  check(!c.dispatch("travel"),"no thruster");
+  function attach(id,from,to) {
+    camera.position.set(...from);player.group.position.copy(camera.position);
+    camera.lookAt(...to);camera.updateMatrixWorld();
+    b.select(id);b.update();check(b.commit(),id+" "+b.result.reason);b.clear();
+  }
+  attach("airlock",[-8,0,0],[-12,0,0]);
+  attach("thruster",[2,0,-19],[2,0,-4]);
+  player.group.position.set(0,0,0);expedition.update(.05,b.built);
+  dispatch("travel");
+  check(!c.dispatch("travel")&&!c.dispatch("mine"),"skip manual mining");
+  expedition.update(.05,b.built);
+  const rock=expedition.rock;
+  camera.position.copy(rock.position);camera.position.x+=18;
+  camera.lookAt(rock.position);camera.updateMatrixWorld();
+  expedition.ray.setFromCamera({x:0,y:0},camera);
+  const point=expedition.ray.intersectObject(rock,true)[0].point;
+  camera.position.copy(point);camera.position.x+=2;
+  player.group.position.copy(camera.position);camera.updateMatrixWorld();
+  expedition.update(.05,b.built);
+  expedition.sample(camera,true,6);
+  check(c.state.pack===60 && r.ore===0,"isolated drone cargo");
+  expedition.sample(camera,false,.1);
+  player.group.position.set(0,0,0);expedition.update(.05,b.built);
+  check(!c.state.pack && r.ore===51,"unloaded");
+  place("freight",true);
+  place("survey");
+  check(r.processor===1,"starter processor"); place("lab");
+  place("smelter",true); place("drill",true);
+  research("metallurgy");
+  research("boring");
+  attach("auger",[2,0,19],[2,0,4]);
+  c.state.drilling=true;
+  wait(65);c.state.drilling=false;wait(4);
+  place("alloy_furnace",true); place("kiln",true);
+  research("fabrication"); place("assembler",true);
+  research("chemistry"); place("electrolyzer",true); place("fuel_plant");
+  research("logistics");
+  until(()=>r.components>=4 && r.steel>=30,"hangar cost");
+  place("hangar");dispatch("mine");
+  research("descent");
+  c.buy("processor");
+  until(()=>r.components>=12 && r.steel>=45 && r.aluminum>=35,"lander stock");
+  place("lander");
+  dispatch("travel");
+  check(!c.research("sintering"),"skip samples");
+  c.buy("processor");
+  dispatch("base");
+  mission.show("Landing");
+  check(mission.el.querySelector("canvas.landing-feed")?.width,"landing view");
+  mission.close();
+  check(!c.dispatch("back") && c.removal("lander"),"abandon lander");
+  check(c.surface("extract") && c.surface("extract") && !c.surface("extract"),"kit mass");
+  c.surface("move",1); c.surface("deploy"); c.surface("move",0);
+  check(c.surface("extract") && c.surface("extract") && !c.surface("extract"),"hold");
+  check(!r.ilmenite,"early unload");
+  c.surface("return");
+  check(r.ilmenite===40 && c.state.site===2,"landing");
+  research("sintering"); research("telemetry"); research("transfer");
+  dispatch("mine");
+  until(()=>r.steel>=30 && r.components>=6,"ceramic inputs");
+  place("sinter");
+  until(()=>r.steel>=35 && r.ceramic>=20 && r.components>=8 && r.fuel>=180,"Jupiter");
+  place("skimmer");
+  check(!c.dispatch("travel"),"missing shield"); c.buy("shielding");
+  dispatch("travel");
+  check(!c.research("cryogenics"),"skip gas");
+  dispatch("skim");
+  research("cryogenics"); if(r.steel<30) check(c.buy("steel"),"restock");
+  until(()=>r.steel>=30 && r.components>=8,"cryo");
+  place("cryo"); research("radiation");
+  c.buy("shielding");
+  until(()=>r.coolant>=17 && r.fuel>=85,"Europa");
+  dispatch("travel");
+  c.buy("processor");
+  until(()=>r.components>=4,"kit");
+  dispatch("base");
+  c.surface("deploy");
+  mission.show("Landing");
+  check(mission.feed.height>0,"Europa camera");
+  mission.close();
+  for(let i=0;i<3;i++) c.surface("extract");
+  c.surface("return");
+  research("deep");
+  c.buy("processor"); c.buy("processor");
+  until(()=>r.components>=12,"observatory");
+  place("observatory");wait(1);
+  check(c.state.flags.complete,"campaign end");
+  for(const id of ["storage","cargo","relay"]) research(id);
+  check(c.capacity()===60 && r.batteryCapacity===15000000 && c.count('hangar'),"upgrades");
+  checkpoint();
+  return {count:b.built.length,credits:r.money,archive:c.state.data};
+}
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
+  try {
+    const page=await browser.newPage({viewport:{width:1080,height:720},deviceScaleFactor:.4});
+    const errors=[];
+    page.on("pageerror",e=>{errors.push(e.message);console.error(e.stack);});
+
+    await page.goto(process.env.TEST_URL||"http://127.0.0.1:5198/SpaceFoundry/");
+    await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
+    const result=await page.evaluate(play);
+    console.log("Campaign completed",result);
+
+    await page.waitForLoadState('networkidle');
+    await page.reload();
+    await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
+    assert.deepEqual(await page.evaluate(()=>[__OF__.campaign.state.flags.complete,__OF__.build.built.length,__OF__.campaign.state.site]),[true,result.count,4]);
+    await page.keyboard.press("t");
+    assert.equal(await page.locator("#mission nav").count(),0);
+    await page.evaluate(()=>__OF__.mission.show("Research"));
+    assert.equal(await page.locator(".branches button.chosen").count(),15);
+    assert.deepEqual(errors,[]);
+    console.log("Restored station, inventory and completed tech tree.");
+  } finally {await browser.close();}
+})();

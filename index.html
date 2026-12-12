@@ -14,6 +14,7 @@
     <div id="hud-top-left" class="panel">
       <div class="hud-title">ORBITAL FOUNDRY</div>
       <div class="hud-sub"><kbd data-bind="build"></kbd> Build &nbsp; <kbd data-bind="edit"></kbd> Edit &nbsp; <kbd data-bind="pause"></kbd> Pause</div>
+      <div id="mission-hint"></div>
     </div>
 
     <div id="hud-top-right" class="panel">
@@ -31,6 +32,8 @@
     </div>
 
     <div id="hud-bottom-right" class="panel">
+      <div class="row"><span class="k">SCIENCE</span><span class="v" id="hud-science">0</span></div>
+      <div class="row"><span class="k">PROCESSOR</span><span class="v" id="hud-processor">1</span></div>
       <div class="row"><span class="k">ORE</span><span class="v" id="hud-ore">0 kg</span></div>
       <div class="row"><span class="k">ALUMINUM</span><span class="v" id="hud-aluminum">0 kg</span></div>
       <div class="row"><span class="k">IRON</span><span class="v" id="hud-iron">0 kg</span></div>
@@ -129,4 +132,3 @@
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
-

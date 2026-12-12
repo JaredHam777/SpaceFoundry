@@ -39,6 +39,7 @@ export function moveCore(position,velocity,dt,station,built) {
   const travel = velocity.length()*dt;
   nearby.length = 0;
   const addMesh = mesh => { if (mesh.isMesh && !mesh.userData.trim) nearby.push(mesh); };
+  if(station.asteroid?.visible && station.asteroid.position.distanceTo(position)<20) station.asteroid.traverse(addMesh);
   // Use the section bounds only to narrow the search. Testing the actual
   // triangles keeps interior passageways open and also works outside the hull.
   for (const {section,box} of station.solids) {

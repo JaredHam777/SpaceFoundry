@@ -1,3 +1,9 @@
+import { Expeditions } from "./world/Expeditions.js";
+import { showChanges } from "./ui/Feedback.js";
+import { Campaign, sites } from "./sim/Campaign.js";
+import { restoreCampaign, saveCampaign } from "./sim/Save.js";
+import { MissionControl, panels } from "./ui/MissionControl.js";
+import { destinations } from "./world/Destinations.js";
 import { Hotbar, PauseMenu } from "./ui/Controls.js";
 import { Construction } from "./build/Construction.js";
 import { airlockControl } from "./world/Airlock.js";
@@ -169,9 +175,38 @@ if (["expanded","branches","junction","vertical","machines","shaft"].includes(vi
   world.player = player;
 }
 
+const campaign=new Campaign(resources,build.built);
+const inspection=["expanded","branches","junction","vertical","machines","shaft","mining"].includes(view) || new URLSearchParams(location.search).has("selftest");
+let saving=!inspection;
+let saveError="";
+const destination=await destinations(scene,earth,orbit);
+const expedition=new Expeditions(scene,world,campaign,destination);
+campaign.station=station;
+campaign.player=player;
+if(!inspection) {
+  orbit.period=180;
+  campaign.feedback=changes=>showChanges(changes,resources);
+}
+const missionHint=document.getElementById("mission-hint");
+function checkpoint() {
+  if(!saving) return;
+  try {saveCampaign(campaign,orbit);}
+  catch {saveError=" • Autosave unavailable";}
+}
+if(!inspection) {
+  world.campaign=campaign;
+  try {restoreCampaign(campaign,orbit,build);}
+  catch(error) {
+    saving=false;
+    saveError=" • Save could not be loaded";
+    console.error(error);
+  }
+  addEventListener("pagehide",checkpoint);
+  setInterval(checkpoint,5000);
+}
 const buildHint = document.getElementById("build-hint");
 const buildReticle = document.getElementById("build-reticle");
-const hotbar = new Hotbar();
+const hotbar = new Hotbar(world.campaign);
 const construction = new Construction(scene,player,station);
 station.onImpact = speed => sound.impact(speed);
 let repeatBuild = null;
@@ -185,6 +220,14 @@ function finishWork() {
 }
 
 function selectItem(id) {
+  const reason=world.campaign?.buildReason(getBuildable(id));
+  if(reason) {
+    sound.play("blocked");
+    const el=document.getElementById("mission-hint");
+    el.dataset.block=reason;
+    el.until=performance.now()+2200;
+    return;
+  }
   finishWork();
   buildMenu.close();
   sound.play("select");
@@ -192,7 +235,19 @@ function selectItem(id) {
   mouseLook.menuClosed(true);
 }
 
-const buildMenu = new BuildMenu(selectItem, exitBuilding, hotbar);
+const buildMenu = new BuildMenu(selectItem, exitBuilding, hotbar, world.campaign);
+const mission=new MissionControl(campaign,renderer,()=>{
+  checkpoint();
+  sound.play("close");
+  mouseLook.menuClosed();
+});
+mission.sound=sound;
+function openMission(tab) {
+  input.keys.clear();
+  sound.play("open");
+  mission.show(tab);
+  mouseLook.menuOpened();
+}
 const machinePanel = new MachinePanel(resources, () => {
   sound.play("close");
   mouseLook.menuClosed();
@@ -220,9 +275,12 @@ const inspectRay = new THREE.Raycaster(undefined, undefined, 0, 6);
 const reticle = new THREE.Vector2();
 const screen = new THREE.Vector3();
 function nearestMachine() {
-  const nearby = build.built.filter(b => getBuildable(b.userData.defId).kind === "machine"
+  const nearby = build.built.filter(b => (panels[b.userData.defId] || getBuildable(b.userData.defId).process)
     && player.group.position.distanceTo(b.position) < 6);
   if (!nearby.length) return null;
+  const passive=station.solids.find(s=>["survey","drive","observatory"].includes(s.section.userData.defId)
+    && s.box.containsPoint(player.group.position));
+  if(passive) return null;
   camera.updateMatrixWorld();
   inspectRay.setFromCamera(reticle, camera);
   let target = inspectRay.intersectObjects(nearby, true)[0]?.object;
@@ -243,7 +301,7 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const usingCursor = () => buildMenu.open || machinePanel.open || pause.open;
+const usingCursor = () => buildMenu.open || machinePanel.open || mission.open || pause.open;
 const mouseLook = enableMouseLook(canvas, flightView, usingCursor);
 
 function exitBuilding() {
@@ -261,7 +319,7 @@ function updateCamera() {
 }
 
 canvas.addEventListener("mousedown", e => {
-  if (usingCursor()) return;
+  if (usingCursor() || expedition.travelling) return;
   if (e.button === 1) { e.preventDefault(); return; }
   if (!build.active && !build.editing && !construction.active) return;
   if (e.button === 2) return exitBuilding();
@@ -291,6 +349,14 @@ addEventListener("keydown", e => {
     if (pause.capture(e.code)) { e.preventDefault(); return; }
     if (escape || action === "pause") return resume();
     if (action === "music" || action === "effects") sound.toggle(action);
+    return;
+  }
+  if(expedition.travelling) {
+    if(escape || action==="pause") pauseGame();
+    return;
+  }
+  if (mission.open) {
+    if(escape || action==="mission" || action==="interact") mission.close();
     return;
   }
   if (escape) {
@@ -324,6 +390,18 @@ addEventListener("keydown", e => {
   }
   if (buildMenu.open) return;
   if (action === "pause") return pauseGame();
+  if (action === "mission") {
+    if(build.active || build.editing || construction.active) {
+      finishWork();
+      build.clear();
+    }
+    if(!campaign.count("console")) return selectItem("console");
+    return openMission();
+  }
+  if(build.editing && e.code==="KeyJ") {
+    sound.play(build.convert()?"build":"blocked");
+    return;
+  }
   if (action === "edit") {
     if (build.editing) return exitBuilding();
     finishWork();
@@ -334,8 +412,15 @@ addEventListener("keydown", e => {
   }
   if (action === "interact" && !build.active && !build.editing && !construction.active) {
     if (station.pressAirlock(player.group.position)) return sound.play("hatch");
+    if(campaign.away && campaign.state.site===1 && !airlockControl(station.airlocks,player.group.position) && expedition.contact(camera)) {
+      input.keys.add(e.code);
+      return;
+    }
     const machine = nearestMachine();
     if (machine) {
+      if(!getBuildable(machine.userData.defId).process) {
+        return openMission(panels[machine.userData.defId]);
+      }
       input.keys.clear();
       sound.play("open");
       machinePanel.show(machine);
@@ -348,6 +433,19 @@ addEventListener("keydown", e => {
     flightView.toggle();
     document.body.classList.toggle("orbit-view", !flightView.firstPerson);
   } else if (action === "reset") {
+    if(campaign.state.pack>=1 && campaign.away) {
+      // Recover a stuck core at the outer hatch, keeping the ore outside.
+      const lock=station.airlocks[0];
+      if(lock) {
+        finishWork();
+        build.clear();
+        player.reset();
+        player.group.position.copy(lock.localToWorld(new THREE.Vector3(lock.outside*6,0,0)));
+        flightView.setHeading(lock.rotation.y+lock.outside*Math.PI/2);
+        flightView.pitch=0;
+        return;
+      }
+    }
     finishWork();
     build.clear();
     sound.play("reset");
@@ -374,10 +472,16 @@ function frame() {
   const dt = Math.min(elapsed, 0.1);
 
   if (pause.open) return;
+  const installed=construction.active ? build.built.slice(0,-1) : build.built;
+  campaign.built=installed;
+  for(const m of installed) if(m.userData.defId==="auger") m.userData.enabled=campaign.state.drilling;
   orbit.update(dt);
-  // The newly mounted item joins the resource pool when welding finishes.
-  resources.update(dt, orbit, construction.active ? build.built.slice(0,-1) : build.built);
-
+  resources.update(dt,orbit,installed);
+  campaign.update(dt,resources.throttle);
+  campaign.built=build.built;
+  mission.update();
+  if(buildMenu.open) buildMenu.refresh();
+  expedition.update(dt,installed);
   const bounds = station.userData.bounds;
   const focus = THREE.MathUtils.clamp(player.group.position.x, bounds.min.x+12, bounds.max.x-12);
   sun.target.position.set(focus, THREE.MathUtils.clamp(player.group.position.y,bounds.min.y,bounds.max.y), THREE.MathUtils.clamp(player.group.position.z, bounds.min.z, bounds.max.z));
@@ -387,6 +491,15 @@ function frame() {
   earth.userData.updateSun(orbit.sunDir, dt);
   station.lightAisle(player.group.position);
 
+  if(expedition.travelling) {
+    expedition.beacon.hidden=true;
+    player.velocity.setScalar(0);
+    sound.thrust(.85);
+    const restore=expedition.fly(camera,installed);
+    renderer.render(scene,camera);
+    restore();
+    return;
+  }
   const intent = input.intent;
   flightView.look(intent.yaw * 1.6 * dt, intent.pitch * 1.6 * dt);
   // Orbit freely while stopped. Horizontal thrust follows the view heading.
@@ -398,27 +511,37 @@ function frame() {
   const approachDt = approachStarted === null ? elapsed : Math.min(elapsed,(performance.now()-approachStarted)/1000);
   approachStarted = null;
   const assisted = construction.update(construction.welding || construction.retracting ? dt : approachDt);
-  if (!construction.active && repeatBuild) {
-    build.select(repeatBuild);
-    repeatBuild = null;
-  }
+  if(!construction.active) repeatBuild=null;
   player.update(dt, assisted ?? intent);
-  sound.torch(construction.welding ? 1 : 0);
   sound.thrust(player.thrust);
   machinePanel.update();
   player.group.updateMatrixWorld();
   updateCamera();
   construction.pose();
+  expedition.sample(camera,!usingCursor()&&!construction.active&&!build.active&&!build.editing&&input.keys.has(input.map.interact),dt);
+  sound.torch(construction.welding || expedition.effects.visible ? 1 : 0);
   if (build.active || build.editing) build.update();
   updateHud();
-  renderer.render(scene, camera);
+  expedition.guide(camera,usingCursor() || build.active || build.editing || construction.active);
+  if(!mission.open && !buildMenu.open) renderer.render(scene, camera);
 }
 
 function updateHud() {
   hud.update(resources, orbit);
+  const missionKey=input.label("mission");
+  document.getElementById("hud-science").textContent=campaign.state.science.toFixed(1);
+  document.getElementById("hud-processor").textContent=resources.processor;
+  const mining=campaign.away && campaign.state.site===1;
+  const hint=performance.now()<missionHint.until?missionHint.dataset.block:mining?
+    "Drone hold • "+Math.floor(campaign.state.pack)+" / 60 kg\n"+(campaign.state.pack>=60?"Return through the airlock":expedition.hit?"Hold ["+input.label("interact")+"] to mine":"Aim at the rock within 4.5 m • "+Math.round(player.group.position.distanceTo(expedition.rock.position))+" m to center"):
+    campaign.count("console") ?
+    sites[campaign.state.site]+" • ["+missionKey+"] Mission control\n"+campaign.objective() :
+    "["+missionKey+"] Install free Mission Control on a wall socket";
+  missionHint.style.whiteSpace="pre-line";
+  if(missionHint.textContent!==hint+saveError) missionHint.textContent=hint+saveError;
   hotbar.select(repeatBuild ?? build.currentId);
   const aiming = build.active || build.editing;
-  buildReticle.classList.toggle("hidden", !aiming);
+  buildReticle.classList.toggle("hidden", !aiming && !(mining && !usingCursor()));
   buildHint.classList.toggle("hidden", !aiming && !construction.active);
   const overlay = document.getElementById("hud");
   overlay.classList.toggle("editing", !!build.editing);
@@ -438,6 +561,7 @@ function updateHud() {
       const name = target ? getBuildable(target.userData.defId).name : "Aim at a built object";
       const action = !locked ? "Click to resume aiming" : build.editReason || (target ? "LMB Remove" : "");
       hint = `<b>Edit · ${name}</b><br>${action} &nbsp; RMB Exit`;
+      if(build.convertTarget) hint+="<br>J • "+(build.conversionReason()||"Convert to junction • 20 steel, 10 aluminum");
     } else {
       const def = getBuildable(build.currentId);
       const blocked = build.hologram.visible && build.hologram.userData.anchor;
@@ -461,7 +585,10 @@ function updateHud() {
     return;
   }
   const near = nearestMachine();
-  if (near) hud.prompt(near,camera,"Inspect " + getBuildable(near.userData.defId).name,key);
+  if (near && !expedition.hit) {
+    const def=getBuildable(near.userData.defId);
+    hud.prompt(near,camera,def.process?"Inspect "+def.name:"Open "+def.name,key);
+  }
   else hud.prompt(null);
 }
 function fmtCost(cost) {
@@ -471,7 +598,7 @@ function fmtCost(cost) {
 frame();
 
 // Dev hook for automated verification and debugging. Harmless in production.
-window.__OF__ = { build, station, player, orbit, resources, camera, flightView, machinePanel, buildMenu, sound, hotbar, input, pause, construction };
+window.__OF__ = { expedition, campaign, mission, checkpoint, build, station, player, orbit, resources, camera, flightView, machinePanel, buildMenu, sound, hotbar, input, pause, construction };
 
 // Self-test: ?selftest=1 auto-places machines on hull sockets so the placement
 // and machine-panel paths can be verified without manual aiming.
@@ -491,4 +618,3 @@ if (new URLSearchParams(location.search).has("selftest")) {
   build.clear();
   window.__selftest = { placed: [d && d.userData.tag, s && s.userData.tag], built: build.built.length };
 }
-

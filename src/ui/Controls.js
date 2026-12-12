@@ -5,21 +5,21 @@ const byId = id => document.getElementById(id);
 const slotKey = "foundry.slots.v1";
 
 export class Hotbar {
-  constructor() {
+  constructor(campaign) {
     this.el = byId("hotbar");
-    this.slots = Object.keys(BUILDABLES);
+    this.slots = ["hull_segment","junction","airlock","thruster","drill","smelter","console","drive","survey","lab"];
     try {
       const saved = JSON.parse(localStorage.getItem(slotKey));
-      if (Array.isArray(saved) && saved.length === this.slots.length && this.slots.every(id=>saved.includes(id)))
+      if (Array.isArray(saved) && saved.length === this.slots.length && new Set(saved).size===10 && saved.every(id=>Object.hasOwn(BUILDABLES,id)))
         this.slots = saved;
     } catch {}
+    if(campaign && this.slots.some(id=>campaign.locked(id))) this.slots=["hull_segment","junction","airlock","thruster","drill","smelter","console","drive","survey","lab"];
     this.render();
   }
 
   assign(index, id) {
     const old = this.slots.indexOf(id);
-    if (old < 0) return;
-    this.slots[old] = this.slots[index];
+    if (old >= 0) this.slots[old] = this.slots[index];
     this.slots[index] = id;
     try { localStorage.setItem(slotKey,JSON.stringify(this.slots)); } catch {}
     this.render();
@@ -27,7 +27,7 @@ export class Hotbar {
 
   render() {
     this.el.innerHTML = this.slots.map((id,i) =>
-      `<div aria-label="${BUILDABLES[id].name}"><kbd>${(i+1)%10}</kbd><img src="${import.meta.env.BASE_URL}catalog/${id}.webp" alt=""></div>`
+      `<div aria-label="${BUILDABLES[id].name}"><kbd>${(i+1)%10}</kbd><img src="${import.meta.env.BASE_URL}catalog/${BUILDABLES[id].art??id}.webp" alt=""></div>`
     ).join("");
     this.current = null;
   }

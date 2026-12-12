@@ -51,7 +51,7 @@ const assert = require("node:assert/strict");
     assert.ok(await page.evaluate(()=>__OF__.player.arm.barrel.position.z > .07 &&
       __OF__.player.arm.lens.emissiveIntensity > 7));
     if (process.env.UI_SHOTS) await page.screenshot({path:"previews/weld.png"});
-    await page.waitForFunction(()=>!__OF__.construction.active && __OF__.build.active,null,{timeout:90000});
+    await page.waitForFunction(()=>!__OF__.construction.active && !__OF__.build.active,null,{timeout:90000});
     // Moving the pointer under pointer lock changes the inspection target.
     await page.mouse.down({button:"right"});
     await page.mouse.up({button:"right"});

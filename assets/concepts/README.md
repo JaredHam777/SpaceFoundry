@@ -6,6 +6,10 @@ we follow the *style* (cyan holographic panels, monospace type, glowing thin edg
 translucent backgrounds, grid snap markers, green guideline beams, blue valid / green valid /
 red blocked placement) and our own systems for the numbers.
 
+## New scenes
+
+Create concept photos before building a new scene. Save the visual targets here, compare a game capture with the concepts, then iterate on composition, silhouettes, lighting and materials. Keep the controls and paths through the scene usable as the artwork changes.
+
 ## The set
 
 | # | File | What it defines |
@@ -18,6 +22,8 @@ red blocked placement) and our own systems for the numbers.
 | 06 | 06_ai_core_upgraded.png | A later AI core state. Larger distributed body, multiple arms, sensor pods, holographic data rings. Shows the direction of the body upgrade axis. |
 | 07 | 07_hud_mock.png | HUD language: title panel, telemetry top-right, resource gauges bottom-left, material stock bottom-right, build menu with category tabs and cards, valid and blocked placement ghosts. |
 | 08 | 08_build_ui_mock.png | Placement close-up: blueprint hologram on a wall, green guideline beam to a target port, info card with power draw and cost, hotkey hint bar. |
+| 09 | [09_expedition.png](09_expedition.png) | Lunar landing, Europa ice, Jovian gas collection and station research racks. [Prompt and scene direction](09_expedition.md). |
+| 10 | [10_transfer_mining.png](10_transfer_mining.png) | Chase camera, drone sampling and telescoping drill. [Prompt](10_transfer_mining.md). |
 
 ## What we take from each, concretely
 
@@ -36,4 +42,3 @@ red blocked placement) and our own systems for the numbers.
 - Exterior frames the station hull kit and the Earth-facing composition.
 - Asteroid and transfer images frame the ship, the rock, and the dispatch sequence.
 - HUD and build UI frame the DOM/CSS HUD and the placement hologram shader.
-

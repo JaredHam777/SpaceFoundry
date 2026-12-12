@@ -74,6 +74,8 @@ function exerciseEditing() {
   check(snapshot()===seed,"Airlock deletion changed seed layout");
   check(station.ends.some(p=>p.position.x===12 && p.frame.parent===station),"Missing restored window");
 
+  // Supply the structural stock for this independent four-junction fixture.
+  Object.assign(window.__OF__.resources,{steel:400,aluminum:200});
   // Complete a square and remove a link with a second route back to the seed.
   place("junction",left,end);
   const bridge=place("hull_segment",[17,0,0],[22,0,0]);

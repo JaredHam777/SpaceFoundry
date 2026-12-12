@@ -1,3 +1,4 @@
+import { stockKeys } from "./Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
 
 /**
@@ -13,13 +14,8 @@ export class Resources {
     this.baseDraw = 4_000;            // W idle station draw
 
     this.water = 500;    // kg
-    this.fuel = 200;     // kg
-    this.ore = 0;        // kg
-    this.aluminum = 0;   // kg
-    this.iron = 0;       // kg
-    this.steel = 0;      // kg
-    this.hydrogen = this.oxygen = this.carbon = 0;
-    this.glass = this.components = 0;
+    for (const key of stockKeys) this[key] ??= 0;
+    Object.assign(this,{processor:1,steel:395,iron:100,aluminum:190,silicon:20,fuel:130});
     this.money = 5_000;  // credits
 
     this.solarNow = 0;
@@ -37,11 +33,17 @@ export class Resources {
     // Generation: seed solar plus any placed solar arrays.
     let peak = this.baseSolarPeak;
     let machineDraw = 0;
+    const active=new Set();
     for (const m of machines) {
       const def = getBuildable(m.userData.defId);
       if (!def) continue;
       if (def.power?.generate) peak += def.power.generate;
-      if (def.power?.draw) machineDraw += def.power.draw;
+      if (def.id==='auger' && !m.userData.enabled) continue;
+      if (def.power?.draw && !m.userData.paused && (!def.process ||
+        Object.keys(def.process.inputs ?? {[def.process.in]:1}).every(k=>this[k]>0))) {
+        active.add(m);
+        machineDraw += def.power.draw;
+      }
     }
 
     this.solarNow = peak * orbit.solarFactor;
@@ -52,10 +54,18 @@ export class Resources {
     this.drawNow = this.baseDraw;
     for (const m of machines) {
       const def = getBuildable(m.userData.defId);
-      if (!def?.process) continue;
+      if (m.userData.paused || def?.id==='auger' && !m.userData.enabled) {
+        Object.assign(m.userData,{actualDraw:0,status:"PAUSED",throughput:0});
+        continue;
+      }
+      if (!def?.process) {
+        m.userData.actualDraw=(def?.power?.draw||0)*this.throttle;
+        this.drawNow+=m.userData.actualDraw;
+        continue;
+      }
       const recipe = def.process;
       const requested = recipe.rate * dt;
-      let mass = requested * this.throttle;
+      let mass = active.has(m) ? requested*this.throttle : 0;
       const inputs = recipe.inputs ?? { [recipe.in]:1 };
       const outputs = recipe.outputs ?? { [recipe.out]:1 };
       for (const [key,fraction] of Object.entries(inputs)) {
@@ -80,4 +90,3 @@ export class Resources {
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function clamp01(v) { return clamp(v, 0, 1); }
-

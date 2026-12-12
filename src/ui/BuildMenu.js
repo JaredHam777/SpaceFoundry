@@ -9,7 +9,7 @@ const icons = {
 const descriptions = {
   hull_segment: "Add an eight-metre bay with four machine slots.",
   airlock: "Cycle the doors to leave the station or return from space.",
-  junction: "Open a new landing with four horizontal outlets and connections above and below.",
+  junction: "Add a crossing. To convert an empty tube instead, aim at its wall in Edit and press J.",
   solar_panel: "Generate power for the entire station while the array is in sunlight.",
   drill: "Separate aluminum from ore in a sealed centrifugal drum.",
   smelter: "Refine ore into iron for structural production.",
@@ -21,15 +21,16 @@ const descriptions = {
 
 export function placementTarget(def) {
   if (def.id === "hull_segment") return "End window or junction floor / ceiling";
-  if (def.id === "solar_panel") return "Outside only · Side mount";
-  if (def.id === "junction" || def.id === "airlock") return "End window";
+  if (["solar_panel","thruster","auger"].includes(def.id)) return "Outside only · Side mount";
+  if (def.specialist || def.id === "junction" || def.id === "airlock") return "End window";
   return "Inside only · Free wall socket";
 }
 
 export class BuildMenu {
-  constructor(onSelect,onClose,hotbar) {
+  constructor(onSelect,onClose,hotbar,campaign) {
+    this.campaign=campaign;
     this.hotbar = hotbar;
-    this.category = "Production";
+    this.category = campaign?"Structure":"Production";
     this.onSelect = onSelect;
     this.el = document.getElementById("build-menu");
     this.grid = document.getElementById("build-menu-grid");
@@ -57,6 +58,7 @@ export class BuildMenu {
 
   bindSlot(index) {
     const item = this.highlighted;
+    if(this.campaign?.locked(item.id)) return;
     this.hotbar.assign(index,item.id);
     this.updateBadges();
     document.getElementById("slot-feedback").textContent = item.name + " assigned to " + ((index+1)%10);
@@ -64,11 +66,12 @@ export class BuildMenu {
 
   updateBadges() {
     for (const card of this.grid.children)
-      card.querySelector("kbd").textContent = (this.hotbar.slots.indexOf(card.dataset.id)+1)%10;
+      card.querySelector("kbd").textContent = this.hotbar.slots.includes(card.dataset.id) ? (this.hotbar.slots.indexOf(card.dataset.id)+1)%10 : '';
   }
 
   show() {
     document.getElementById("slot-feedback").textContent = "Press 1–0 to assign the highlighted item";
+    this.renderCategory(this.category);
     this.open = true;
     this.el.classList.remove("hidden");
     this.el.querySelector(".build-tab.active").focus({preventScroll:true});
@@ -81,9 +84,10 @@ export class BuildMenu {
 
   renderCategory(category) {
     this.category = category;
-    const items = this.categories.get(category);
+    const items = this.categories.get(category).filter(item=>!this.campaign?.locked(item.id));
     this.el.querySelectorAll(".build-tab").forEach(button => {
       const active = button.dataset.category === category;
+      button.querySelector("small").textContent=this.categories.get(button.dataset.category).filter(d=>!this.campaign?.locked(d.id)).length;
       button.classList.toggle("active",active);
       button.setAttribute("aria-pressed",String(active));
     });
@@ -94,15 +98,35 @@ export class BuildMenu {
       const card = document.createElement("button");
       card.className = "build-card";
       card.dataset.id = item.id;
-      card.innerHTML = `<img alt="" draggable="false" src="${import.meta.env.BASE_URL}catalog/${item.id}.webp">
+      card.innerHTML = `<img alt="" draggable="false" src="${import.meta.env.BASE_URL}catalog/${item.art??item.id}.webp">
         <kbd></kbd><span>${item.name}</span>`;
       card.onmouseenter = card.onfocus = () => this.describe(item,card);
-      card.onclick = () => this.onSelect(item.id);
+      card.onclick = () => { if(!this.campaign?.buildReason(item)) this.onSelect(item.id); };
       this.grid.append(card);
     }
     this.updateBadges();
     this.grid.scrollTop = 0;
     this.describe(items[0],this.grid.firstElementChild);
+    this.refresh();
+  }
+
+  refresh() {
+    if(!this.campaign) return;
+    for(const card of this.grid.children) {
+      const missing=this.campaign.buildReason(BUILDABLES[card.dataset.id]);
+      card.disabled=!!missing;
+      card.title=missing;
+    }
+    const card=this.grid.querySelector(".selected");
+    if(!card) return;
+    const text=Object.keys(this.highlighted.cost).map(k=>Math.floor(this.campaign.r[k])).join(",");
+    if(card.dataset.stock!==text) {
+      card.dataset.stock=text;
+      const scroll=this.info.scrollTop;
+      card.classList.remove("selected");
+      this.describe(this.highlighted,card);
+      this.info.scrollTop=scroll;
+    }
   }
 
   describe(item,card) {
@@ -112,11 +136,11 @@ export class BuildMenu {
     this.highlighted = item;
     const power = item.power;
     const cost = Object.entries(item.cost).map(([name,amount]) =>
-      `<div class="catalog-material"><span>${name}</span><strong>${amount} kg</strong></div>`).join("");
+      `<div class="catalog-material ${this.campaign && this.campaign.r[name]+1e-8<amount?"missing":""}"><span>${name}</span><strong>${this.campaign?Math.floor(this.campaign.r[name])+' / ':''}${amount} kg</strong></div>`).join("");
     this.info.innerHTML = `
-      <img alt="" src="${import.meta.env.BASE_URL}catalog/${item.id}.webp">
+      <img alt="" src="${import.meta.env.BASE_URL}catalog/${item.art??item.id}.webp">
       <h3>${item.name}</h3>
-      <p>${descriptions[item.id]}</p>
+      <p>${item.description??descriptions[item.id]}</p><p class='shortage'>${this.campaign?.buildReason(item)??''}</p>
       <h4>Placement</h4><div>${placementTarget(item)}</div>
       ${power ? `<h4>${power.generate ? "Peak output" : "Power draw"}</h4>
         <div>${(power.draw ?? power.generate)/1000} kW</div>` : ""}

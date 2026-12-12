@@ -4,7 +4,7 @@ export const bindings = {
   turnLeft:["Turn left","ArrowLeft"], turnRight:["Turn right","ArrowRight"],
   view:["Change view","KeyV"], reset:["Reset core","KeyR"],
   build:["Build menu","KeyQ"], edit:["Edit mode","KeyF"], interact:["Interact","KeyE"],
-  music:["Music","KeyM"], effects:["Effects","KeyN"], pause:["Pause","KeyP"],
+  mission:["Mission control","KeyT"], music:["Music","KeyM"], effects:["Effects","KeyN"], pause:["Pause","KeyP"],
 };
 
 const keyName = code => code.replace(/^Key|^Arrow/,"").replace("Control","Ctrl ").replace("Shift","Shift ");
@@ -18,6 +18,9 @@ export class Input {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
       const codes = Object.keys(bindings).map(action => saved?.[action]);
+      if (saved && !saved.mission) {
+        codes[Object.keys(bindings).indexOf("mission")]=saved.mission=[..."tyuiopasdfghjklzxcvbnmqwer"].map(k=>"Key"+k.toUpperCase()).find(code=>!codes.includes(code));
+      }
       if (codes.every(code => allowed.test(code)) && new Set(codes).size === codes.length) this.map = saved;
     } catch { /* Local storage is optional. */ }
     addEventListener("keyup", e => this.keys.delete(e.code));

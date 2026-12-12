@@ -17,6 +17,11 @@ const cam = new THREE.OrthographicCamera(-1,1,1,-1,.01,100);
 const catalog = {};
 for (const def of Object.values(BUILDABLES)) {
   const model = def.makeMesh(false);
+  if(def.specialist) {
+    // Expose the instrument racks behind the near hull.
+    model.remove(...model.children.slice(0,2));
+    model.remove(...model.children.slice(2));
+  }
   scene.add(model);
   const bounds = new THREE.Box3().setFromObject(model,true);
   const center = bounds.getCenter(new THREE.Vector3());
