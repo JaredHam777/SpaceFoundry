@@ -92,6 +92,7 @@ export class Expeditions {
     const s=this.c.state,{station,player}=this.world;
     this.c.away=!station.insideHull(player.group.position);
     this.destination(s.site,dt,s.job,built);
+    if(s.job?.id==="home" || s.story?.log.includes("gate")) this.destination.bodies[0].userData.industrialize();
     if(s.site===1 && !this.stone) this.stone=new Excavation(this.rock,s.cuts);
     if(s.site===1 || s.job?.target===1) this.align(built,dt);
     this.label.hidden=!this.travelling;

@@ -1,0 +1,37 @@
+#radio {
+  position:fixed; z-index:11; top:18px; left:50%; transform:translateX(-50%);
+  width:min(490px,45vw); color:#f5fbff; pointer-events:none;
+  font:14px/1.45 system-ui,sans-serif;
+}
+#radio header {display:none}
+#radio section {background:#061321f2;border:1px solid #44637a;border-radius:10px;box-shadow:0 12px 50px #0007;overflow:hidden}
+#radio .transmission {display:flex;align-items:center;gap:16px;padding:14px}
+#radio small {color:#81e2ee;text-transform:uppercase;letter-spacing:.12em;font:600 11px monospace}
+#radio p {margin:4px 0 0}
+#radio img,#radio .lens {width:72px;aspect-ratio:1;border-radius:6px;flex:none}
+#radio .lens {background:radial-gradient(circle,#fffbe1 3%,#ffbc51 7%,#b36b27 11%,#172639 16%,#020609 28%,#688596 30%,#243a47 35%,#0b1d29 37%,#132433)}
+#radio.cinema {
+  inset:0;transform:none;width:auto;display:flex;flex-direction:column;justify-content:space-between;
+  background:radial-gradient(ellipse at top,#173649,#040912) center/cover;
+  pointer-events:auto;z-index:95;padding:clamp(16px,5vh,60px) 5vw;overflow:auto;
+}
+#radio[hidden] {display:none!important}
+#radio.cinema header {display:grid;gap:6px;text-shadow:0 2px 6px black;align-self:flex-start;padding:14px 20px;border-left:3px solid #ffcb7a;background:linear-gradient(90deg,#04101de6,transparent)}
+#radio strong {font-size:clamp(22px,3vw,40px);font-weight:500;letter-spacing:-.03em}
+#radio.cinema section {width:min(820px,100%);margin:16px auto 0;flex:none}
+#radio.cinema .transmission {font-size:clamp(16px,1.6vw,21px);padding:clamp(12px,2vw,24px);gap:clamp(12px,2vw,24px)}
+#radio.cinema :is(img,.lens) {width:clamp(70px,11vw,132px)}
+#radio footer {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 14px;background:#122739;color:#9dbdce;font:13px monospace}
+#radio footer span {margin-left:auto;padding:0 10px}
+#radio button {color:#c6dce9;background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;padding:9px 12px}
+#radio button:last-child {background:#8de6eb;color:#041c27;font-weight:bold}
+#radio button:hover {border-color:white}
+#radio .receipt {align-self:flex-end;background:#ffefd2;color:#301f12;padding:16px 21px;margin:8px 0;font:14px/1.45 monospace;box-shadow:0 4px 24px #0009;transform:rotate(2deg)}
+#radio .receipt b {float:right;margin-left:20px}
+#radio .receipt hr {border:0;border-top:1px dashed #614633}
+@media(min-width:1051px) and (max-width:1300px) {
+  #radio:not(.cinema) {left:57%;width:39vw}
+}
+@media(max-width:1050px) {
+  #radio:not(.cinema) {top:auto;bottom:100px;width:min(480px,68vw);font-size:12px}
+}

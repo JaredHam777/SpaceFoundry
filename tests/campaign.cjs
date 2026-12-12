@@ -160,6 +160,8 @@ function play() {
   until(()=>r.components>=12,"observatory");
   place("observatory");wait(1);
   check(c.state.flags.complete,"campaign end");
+  if(r.fuel<100) dispatch("mine");
+  until(()=>r.fuel>=100,"return fuel");
   for(const id of ["storage","cargo","relay"]) research(id);
   check(c.capacity()===60 && r.batteryCapacity===15000000 && c.count('hangar'),"upgrades");
   mission.show("Industry");
@@ -183,6 +185,8 @@ function play() {
     await page.locator('[name="guide"]').uncheck();
     await page.locator('[data-start="begin"]').click();
     await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
+    await page.waitForFunction(()=>__OF__.mission.radio.audio?.currentTime>0);
+    if(process.env.UI_SHOTS) await page.screenshot({path:"previews/story-intro.png"});
     const result=await page.evaluate(play);
     console.log("Campaign completed",result);
 
@@ -197,6 +201,56 @@ function play() {
     assert.equal(await page.locator("#mission nav").count(),0);
     await page.evaluate(()=>__OF__.mission.show("Research"));
     assert.equal(await page.locator(".branches button.chosen").count(),15);
+    await page.evaluate(()=>{
+      const {mission,campaign}=__OF__;
+      mission.close();
+      const story=campaign.state.story;
+      // The simulation above ran synchronously without rendering dialogue frames.
+      story.read=story.log.length;
+      story.line=0;
+      if(mission.radio.id) {
+        mission.radio.replay=true;
+        mission.radio.finish();
+      }
+      mission.show("Landing");
+    });
+    const dispatch=async id=>{
+      await page.locator('[data-order="dispatch/'+id+'"]').click({timeout:15000});
+      await page.evaluate(()=>{__OF__.campaign.state.job.left=.01});
+    };
+    const chapter=async id=>page.waitForFunction(id=>__OF__.mission.radio.id===id,id);
+    await dispatch("recover");
+    await chapter("pod");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("t");
+    await dispatch("home");
+    await chapter("gate");
+    await page.locator('[data-radio="voice"]').click();
+    await page.evaluate(()=>{
+      const radio=__OF__.mission.radio;
+      while(radio.index<2) radio.next();
+    });
+    await page.getByRole("button",{name:/Read receipt/}).click();
+    await page.locator(".receipt").waitFor();
+    await page.evaluate(()=>__OF__.checkpoint());
+    if(process.env.UI_SHOTS) await page.screenshot({path:"previews/story-gate.png"});
+    await page.reload();
+    await page.locator('[data-start="continue"]').click({timeout:90000});
+    await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
+    await chapter("gate");
+    assert.equal(await page.evaluate(()=>__OF__.mission.radio.index),3);
+    await page.evaluate(()=>{
+      const radio=__OF__.mission.radio;
+      while(radio.index+1<radio.lines.length) radio.next();
+    });
+    await page.getByRole("button",{name:/Cut the Hive link/}).click();
+    await chapter("local");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("t");
+    await dispatch("escape");
+    await chapter("escape");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(()=>__OF__.campaign.state.story.stage),"escaped");
     assert.deepEqual(errors,[]);
     console.log("Restored station, inventory and completed tech tree.");
   } finally {await browser.close();}

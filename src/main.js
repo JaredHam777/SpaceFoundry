@@ -1,5 +1,6 @@
 import { holdDisplay } from "./ui/Inventory.js";
 import { chooseGame } from "./ui/StartMenu.js";
+import { Radio } from "./ui/Radio.js";
 import { Expeditions } from "./world/Expeditions.js";
 import { showChanges } from "./ui/Feedback.js";
 import { Campaign, sites, tech } from "./sim/Campaign.js";
@@ -247,6 +248,7 @@ if(!inspection) {
       }
       checkpoint();
     } else if(slot) restoreCampaign(campaign,orbit,build);
+    if(slot) campaign.startStory();
     resources.options=campaign.state.options||{};
   }
   catch(error) {
@@ -382,7 +384,19 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const usingCursor = () => buildMenu.open || machinePanel.open || mission.open || pause.open;
+const radio=mission.radio=new Radio(campaign,open=>{
+  input.keys.clear();
+  if(open) {
+    sound.thrust(0);
+    sound.burn(0);
+    sound.torch(0);
+    mouseLook.menuOpened();
+  } else {
+    checkpoint();
+    mouseLook.menuClosed();
+  }
+});
+const usingCursor = () => radio.modal || buildMenu.open || machinePanel.open || mission.open || pause.open;
 const mouseLook = enableMouseLook(canvas, flightView, usingCursor);
 
 function exitBuilding() {
@@ -426,6 +440,13 @@ canvas.addEventListener("mousedown", e => {
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => {
   if (e.repeat || e.metaKey || e.altKey) return;
+  if(radio.modal) {
+    if(e.code==="Enter" || e.code==="Space") {
+      e.preventDefault();
+      radio.next();
+    } else if(e.code==="Escape" && (radio.replay || radio.id!=="gate")) radio.finish();
+    return;
+  }
   const action = input.action(e.code);
   const escape = e.code === "Escape";
   if(docking) {
@@ -564,7 +585,8 @@ function frame() {
   const elapsed = clock.getDelta();
   const dt = Math.min(elapsed, 0.1);
 
-  if (pause.open) return;
+  radio.update(!!(pause.open || mission.open || machinePanel.open || buildMenu.open || expedition.travelling || docking || construction.active || build.active || build.editing));
+  if (pause.open || radio.modal) return;
   const installed=construction.active ? build.built.slice(0,-1) : build.built;
   campaign.built=installed;
   for(const m of installed) if(m.userData.defId==="auger") m.userData.enabled=campaign.state.drilling;

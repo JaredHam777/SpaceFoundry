@@ -6,7 +6,7 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "node tests/flight-view.mjs && node tests/drone-drive.mjs && node tests/construction.cjs && node tests/industrial-audio.mjs && node tests/science.mjs && node tests/allocation.mjs && node tests/browser.mjs",
+    "test": "node tests/flight-view.mjs && node tests/drone-drive.mjs && node tests/construction.cjs && node tests/industrial-audio.mjs && node tests/science.mjs && node tests/allocation.mjs && node tests/story.mjs && node tests/browser.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"

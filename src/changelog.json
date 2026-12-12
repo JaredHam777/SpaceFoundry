@@ -1,5 +1,15 @@
 [
   {
+    "id": "0.9.0",
+    "date": "2026-12-12",
+    "title": "What I Kept",
+    "changes": [
+      "Play as Kit and hear from Martin Vega at Mission Control in a voiced campaign from Earth to Europa and back.",
+      "Export aluminum on your first departure. Follow the Ice Observatory signal to a new recovery mission and a flight home.",
+      "Replay illustrated transmissions or mute the voices in Mission Control. Existing campaign saves keep their progress."
+    ]
+  },
+  {
     "id": "0.8.0",
     "date": "2026-12-11",
     "title": "A new view from orbit",

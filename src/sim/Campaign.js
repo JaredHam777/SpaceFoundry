@@ -46,6 +46,29 @@ export class Campaign {
     this.rate = this.stream = 0;
   }
   count(id) { return this.built.filter(m=>m.userData.defId===id && !m.userData.paused).length; }
+  startStory() {
+    const s=this.state;
+    if(s.story || s.options?.creative) return;
+    // Restore the archive for stations that predate the campaign dialogue.
+    const reached=Math.max(s.site,s.farthest||0);
+    const log=["earth"];
+    if(reached>=1) log.push("flare");
+    if(s.flags.mined) log.push("stone");
+    if(reached>=2) log.push("luna");
+    if(reached>=3) log.push("jupiter");
+    s.story={log,read:reached?log.length:0,line:0,stage:"outbound"};
+  }
+  record(id) {
+    const log=this.state.story?.log;
+    if(log && !log.includes(id)) log.push(id);
+  }
+  refuse() {
+    const story=this.state.story;
+    if(story?.stage!=="gate" || this.state.site!==0) return false;
+    story.stage="local";
+    this.record("local");
+    return true;
+  }
   missing(cost) {
     if(this.state.options?.unlimited) return '';
     const need = Object.entries(cost).filter(([k,v])=>this.r[k]+1e-8<v)
@@ -92,6 +115,7 @@ export class Campaign {
       for(const [k,f] of Object.entries({ore:.85,carbon:.05,silicon:.10,money:4}))
         cargo[k]=(cargo[k]||0)+regolith*f;
       s.flags.mined=true;
+      this.record("stone");
       s.loads++;
     }
     this.adjust(cargo);
@@ -144,15 +168,33 @@ export class Campaign {
       list.push({id,title,device,seconds,cost,reason,target});
     };
     const gate=k=>learned[k] ? "" : "Research "+tech[k][0];
-    if(!site) add("travel","Rendezvous with Kestrel","drive",10,{fuel:40},"",1);
+    const story=this.state.story;
+    if(story?.stage==="gate") return list;
+    if(story?.stage==="local") {
+      add("escape","Fly backward through the freight lane","drive",12,{},"",1);
+      return list;
+    }
+    if(story?.stage==="pod") {
+      add("home","Escort the pod to Earth","drive",20,{fuel:100},"",0);
+      return list;
+    }
+    if(!site) {
+      const first=story && !story.log.includes("flare");
+      add("travel",first?"Export aluminum • depart for Kestrel":"Rendezvous with Kestrel","drive",10,first?{fuel:40,aluminum:10}:{fuel:40},"",1);
+    }
     if(flags.mined && learned.logistics) add("mine","Dispatch mining ship","hangar",36,{});
+    if(site===1 && story?.stage==="escaped" && !story.shelter)
+      add("shelter","Cache nursery supplies behind Kestrel","hangar",18,{water:200,glass:10,components:8});
     if(site===1) add("travel","Transfer to Luna","drive",12,{fuel:65},gate("descent") || gate("logistics"),2);
     if(site===2) add("travel","Slingshot to Jupiter","drive",16,{fuel:180,ceramic:12,shielding:1},gate("transfer"),3);
     if(site===3) {
       add("skim","Lower balloon into the cloud tops","skimmer",12,{fuel:8},gate("telemetry"));
       add("travel","Cross to Europa","drive",12,{fuel:65,coolant:12,shielding:1},gate("radiation"),4);
     }
-    if(site>1) add("back","Return to "+sites[site-1],"drive",10,{fuel:25},"",site-1);
+    if(site>1 && !(site===3 && story?.stage==="outbound")) add("back","Return to "+sites[site-1],"drive",10,{fuel:25},"",site-1);
+    if(site===4 && story?.stage==="outbound" && story.log.includes("jupiter"))
+      add("recover","Retrieve embryo pod • Europa orbit","lander",12,{coolant:1},
+        !this.count("observatory")?"Install Ice Observatory":this.missing({fuel:100})?"Stock 100 fuel for return":"");
     if(deposits[site]) {
       if(bases[site]===undefined) add("base","Land with field lab • 15 kg","lander",7,{fuel:20,...kit},gate("descent"));
       add("land","Land with empty hold","lander",7,{fuel:20},gate("descent"));
@@ -175,7 +217,16 @@ export class Campaign {
     const s=this.state;
     s.job=null;
     if(m.target!==null) { s.site=m.target; s.farthest=Math.max(s.site,s.farthest||0); }
+    if(s.story) {
+      if(m.id==="travel" && m.target<=3) this.record(["","flare","luna","jupiter"][m.target]);
+      const milestone={recover:["pod","pod"],home:["gate","gate"],escape:["escaped","escape"]}[m.id];
+      if(milestone) {
+        s.story.stage=milestone[0];
+        this.record(milestone[1]);
+      }
+    }
     if(m.id==="mine") this.shipment();
+    if(m.id==="shelter") s.story.shelter=true;
     if(m.id==="skim") {
       this.adjust({helium:24,hydrogen:12});
       s.flags.jovian=true;
@@ -214,7 +265,7 @@ export class Campaign {
   update(dt,power) {
     const s=this.state;
     if(s.job && (s.job.left-=dt)<=0) this.complete(s.job);
-    if(s.auto && s.learned.logistics && this.count("hangar") && !s.job && !s.flight && this.r.ore<80) {
+    if(s.auto && s.learned.logistics && this.count("hangar") && !s.job && !s.flight && this.r.ore<80 && (!s.story || ["outbound","escaped"].includes(s.story.stage))) {
       s.tug=(s.tug??60)-dt;
       if(s.tug<=0) {
         this.dispatch("mine");
@@ -246,13 +297,23 @@ export class Campaign {
         if(s.produced>=1) s.guide=0;
       }
     }
-    if(this.count("observatory")) s.flags.complete=true;
+    if(this.count("observatory")) {
+      s.flags.complete=true;
+      if(s.site===4) this.record("signal");
+    }
   }
   objective() {
     const s=this.state;
-    if(s.flags.complete) return "Campaign complete • Europa observatory online";
     if(s.flight) return "Surface link active • deploy, sample and return";
     if(s.job) return s.job.title+" • "+Math.ceil(s.job.left)+" s";
+    const stage=s.story?.stage;
+    if(stage==="escaped") return s.story.shelter?"Act II • Nursery supplies hidden • 12,408 embryos secure":
+      s.site===1?"Act II • Use the Mining Hangar to hide nursery supplies":"Act II • Return to Kestrel to hide nursery supplies";
+    if(stage==="local") return "Local control • Launch through the freight lane";
+    if(stage==="gate") return "Review the receipt • Refuse the transfer";
+    if(stage==="pod") return "12,408 embryos secure • Escort the pod to Earth";
+    if(stage && s.site===4 && this.count("observatory")) return "Lander Bay • Retrieve the pod with 1 coolant and 100 fuel in reserve";
+    if(!stage && s.flags.complete) return "Europa observatory online";
     if(s.inventory.regolith) return this.away?"Return through the airlock":this.count("dock")?"Connect to Cargo Dock • unload regolith":"Mount a Cargo Dock on an interior wall";
     if(s.options?.creative && s.options.technology) return "Creative • build freely or choose a flight";
     if(!s.site) {

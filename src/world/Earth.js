@@ -2,6 +2,7 @@ import * as THREE from "three";
 import surfaceUrl from "../../assets/textures/earth.jpg";
 import cloudUrl from "../../assets/textures/cloud_combined_2048.jpg";
 import nightUrl from "../../assets/textures/land_ocean_ice_lights_2048.jpg";
+import { orbitalWorks } from "./OrbitalWorks.js";
 
 const vertexShader = `
   varying vec2 coord;
@@ -53,6 +54,7 @@ export function createEarth(radius = 6371) {
     return { value: tex };
   }
   const uniforms = {
+    industry: { value: 0 },
     bands: detailAtlas(), land: map(surfaceUrl), clouds: map(cloudUrl, false), cities: map(nightUrl),
     sun: { value: new THREE.Vector3() }, drift: { value: 0 },
   };
@@ -63,7 +65,7 @@ export function createEarth(radius = 6371) {
       varying vec3 n, v;
       uniform vec3 sun;
       uniform sampler2D land, clouds, cities, bands;
-      uniform float drift;
+      uniform float drift, industry;
       // Four bilinear taps reconstruct a cubic B-spline. City brightness
       // describes a region, so individual atlas texels never become buildings.
       vec3 cubic(sampler2D atlas, vec2 uv) {
@@ -126,6 +128,12 @@ export function createEarth(radius = 6371) {
         vec3 night = vec3(.0015,.005,.015)*(1.+.6*cloud+.5*relief)
           + glow*vec3(1.5,.8,.32)*(1.-.87*cloud);
         color = mix(night,color,day);
+        if(industry>.5) {
+          float mills = smoothstep(.48,.72,streets+.12*grain.b);
+          float lanes = smoothstep(.91,.99,1.-abs(terrain.r-.52)*2.);
+          float grid = (.18+.82*(1.-sea))*(.04+1.8*mills*lights+.48*lanes+.5*network);
+          color = color*.64+vec3(1.65,.75,.21)*grid*(1.-.54*cloud);
+        }
         color = mix(color,vec3(.085,.34,.86)*(.15+day),.66*haze);
         color += vec3(.1,.36,.83)*pow(1.-mu,11.)*(.23+day);
         gl_FragColor = vec4(color,1.);
@@ -157,6 +165,11 @@ export function createEarth(radius = 6371) {
   atmosphere.name = "Atmosphere";
   earth.add(atmosphere);
   earth.rotation.set(1.33, -.05, .15);
+  earth.userData.industrialize=()=>{
+    if(uniforms.industry.value) return;
+    uniforms.industry.value=1;
+    orbitalWorks(earth);
+  };
   earth.userData.updateSun = (dir,dt) => {
     uniforms.sun.value.copy(dir);
     uniforms.drift.value += dt * .000022;

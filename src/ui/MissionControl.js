@@ -3,6 +3,7 @@ import { icon } from "./Inventory.js";
 import { sites, tech, imports, stockKeys, goods, deposits } from "../sim/Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
 import { surfaceCamera } from "../world/Surface.js";
+import { chapters } from "../sim/Story.js";
 import "./mission.css";
 
 const button=(action,label,disabled=false,active=false)=>`<button data-order="${action}" ${disabled?"disabled":""} class="${active?"chosen":""}">${label}</button>`;
@@ -55,6 +56,8 @@ export class MissionControl {
   order(action,key,index) {
     const c=this.c;
     if(action==="close") return this.close();
+    if(action==="replay") return this.radio.show(key,true);
+    if(action==="voice") c.state.story.muted=!c.state.story.muted;
     this.sound?.play("select");
     if(action==="unload") c.unload();
     if(action==="take") c.withdraw(key);
@@ -71,7 +74,7 @@ export class MissionControl {
     }
     if(action==="dispatch" && c.dispatch(key)) {
       this.sound?.play("build");
-      if(c.state.job.target!=null) return this.close();
+      if(c.state.job.target!=null || key==="recover") return this.close();
     }
     if(action==="more" || action==="less") {
       setShare(this.groups()[key],key,Number(index),action==="more"?.1:-.1);
@@ -104,7 +107,8 @@ export class MissionControl {
   render() {
     this.next=performance.now()+300;
     const c=this.c,s=c.state,r=c.r;
-    this.el.querySelector("header strong").textContent=titles[this.tab].toUpperCase();
+    const salvage=this.tab==="Imports" && s.story?.stage==="escaped";
+    this.el.querySelector("header strong").textContent=salvage?"SALVAGE EXCHANGE":titles[this.tab].toUpperCase();
     this.el.querySelector("header span").textContent=this.tab==="Imports"?r.money.toLocaleString()+" credits":
       this.tab==="Research"?Math.floor(s.science)+" / "+(c.bank||250)+" Science":sites[s.site];
     this.el.classList.toggle("on-surface",this.tab==="Surface");
@@ -149,7 +153,10 @@ export class MissionControl {
     return `<div class="route">${sites.slice(0,Math.min(5,Math.max(2,s.site+2,(s.farthest||0)+2))).map((name,i)=>`<div class="${i===s.site?"here":this.known(i)?"":"dark"}"><i></i>${this.known(i)?name:"?"}</div>`).join("")}</div>
     <h2>${c.objective()}</h2>
     <p>${num(c.r.fuel)} kg fuel   ·   ${c.count("drive")?"Drive online":"Drive missing"}   ·   ${c.count("thruster")} thruster pods</p>
-    ${this.orders("drive")}`;
+    ${this.orders("drive")}
+    ${s.story?`<h3>Transmission log</h3>
+      ${button("voice",s.story.muted?"Enable voices":"Mute voices")}
+      ${s.story.log.map(id=>button("replay/"+id,"▷ "+chapters[id][0])).join(" ")}`:""}`;
   }
   Landing() {
     return deposits[this.c.state.site]?`<h2>Surface expedition</h2><p>Ascent included • ${this.c.capacity()} kg cargo. Deploy a field lab to send data, then return samples to orbit.</p>${this.orders("lander")}`:"<h2>Awaiting a landing site</h2>";
@@ -203,7 +210,7 @@ export class MissionControl {
     return `<h2>Drone connected • ${num(c.carried)} / ${c.holdLimit} kg</h2>
       <progress max="${c.holdLimit}" value="${c.carried}"></progress>
       <article><div>${bag||"Hold empty"}</div>${button("unload","Unload all",!c.carried)}</article>
-      <p>Regolith separates into ore, carbon and silicon on delivery. Earth pays 4 credits per kg.</p>
+      <p>Regolith separates into ore, carbon and silicon on delivery. Earn 4 credits per kg.</p>
       <h3>Station storage</h3><p>Choose a material to load up to 10 kg.</p>
       <div class="freight">${stockKeys.filter(k=>c.discovered(k)&&c.r[k]>0).map(k=>
         button("take/"+k,`<b>${icon(k)}${k}</b><small>${num(c.r[k])} kg</small>`,c.r[k]<1||c.holdLimit-c.carried<1)).join("")}</div>`;

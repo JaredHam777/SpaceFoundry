@@ -1,0 +1,57 @@
+import { strict as assert } from "node:assert";
+import { existsSync } from "node:fs";
+import { Campaign } from "../src/sim/Campaign.js";
+import { chapters } from "../src/sim/Story.js";
+
+for(const [id,[,,art,lines]] of Object.entries(chapters)) {
+  if(art) assert.ok(existsSync("public/story/"+art+".webp"));
+  lines.forEach((_,i)=>assert.ok(existsSync("public/story/"+id+"-"+i+".mp3")));
+}
+const built="console drive thruster airlock hangar lander dock".split(" ").map(defId=>({userData:{defId}}));
+const c=new Campaign({aluminum:10,fuel:600,shielding:2,ceramic:12,coolant:13},built);
+const s=c.state;
+s.learned={descent:true,logistics:true,transfer:true,radiation:true};
+c.startStory();
+const fly=(id,site)=>{
+  assert.ok(c.dispatch(id),JSON.stringify(c.missions()));
+  assert.ok(!c.dispatch(id));
+  c.update(s.job.seconds,1);
+  assert.equal(s.site,site);
+};
+fly("travel",1);
+assert.equal(c.r.aluminum,0);
+assert.deepEqual(s.story.log,["earth","flare"]);
+s.flags.mined=true;
+fly("travel",2);
+fly("travel",3);
+assert.equal(s.story.log.at(-1),"jupiter");
+assert.ok(!c.dispatch("recover"));
+fly("travel",4);
+assert.ok(!c.dispatch("recover"));
+built.push({userData:{defId:"observatory"}});
+c.update(.1,1);
+assert.equal(s.story.log.at(-1),"signal");
+fly("recover",4);
+assert.equal(c.r.coolant,0);
+assert.ok(!c.dispatch("back") && !c.refuse());
+fly("home",0);
+assert.ok(!c.dispatch("travel") && !c.dispatch("escape"));
+assert.ok(c.refuse() && !c.refuse());
+fly("escape",1);
+assert.equal(s.story.stage,"escaped");
+assert.match(c.objective(),/Act II/);
+Object.assign(c.r,{water:200,glass:10,components:8});
+fly("shelter",1);
+assert.equal(c.r.water,0);
+assert.ok(s.story.shelter && !c.dispatch("shelter"));
+assert.deepEqual(s.story.log.slice(-4),["pod","gate","local","escape"]);
+const old=new Campaign({},[]);
+old.state.site=4;
+old.startStory();
+assert.equal(old.state.story.read,old.state.story.log.length);
+assert.equal(old.state.story.log.at(-1),"jupiter");
+const free=new Campaign({},[]);
+free.state.options={creative:true};
+free.startStory();
+assert.equal(free.state.story,undefined);
+console.log("Passed story assets, chapter order, flight locks, recovery, refusal, escape and legacy saves.");
