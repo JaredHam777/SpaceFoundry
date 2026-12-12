@@ -52,7 +52,7 @@ export function chooseGame() {
       } else {
         body.innerHTML=`<h2>${creative?"Creative":"New campaign"}</h2>
           <form><label>Station name<input name="title" maxlength="42" autocomplete="off" value="Station ${String(saves.length+1).padStart(2,"0")}"></label>
-          ${creative?`<label>Start at<select name="site">${sites.map((n,i)=>`<option value="${i}">${n}</option>`).join("")}</select></label>
+          ${creative?`<label>Start at<select name="site">${sites.slice(0,5).map((n,i)=>`<option value="${i}">${n}</option>`).join("")}</select></label>
             <label><input type="checkbox" name="unlimited" checked> Unlimited materials and fuel</label>
             <label><input type="checkbox" name="technology" checked> Unlock all technology</label>
             <label><input type="checkbox" name="power" checked> Unlimited power</label>

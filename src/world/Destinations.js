@@ -1,3 +1,4 @@
+import { populateLumen } from "./Lumen.js";
 import * as THREE from "three";
 import { createMiningPreview } from "./MiningPreview.js";
 
@@ -103,6 +104,11 @@ export async function destinations(scene,earth,orbit) {
     scene.add(planet);
     bodies.push(planet);
   }
+  const lumen=new THREE.Group();
+  lumen.position.set(4300,-2300,-1200);
+  lumen.visible=false;
+  bodies.push(lumen);
+  scene.add(lumen);
   const balloon=aerostat();
   const cable=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),
     new THREE.LineBasicMaterial({color:0xd7b593}));
@@ -112,6 +118,7 @@ export async function destinations(scene,earth,orbit) {
   bodies[1]=rock;
   const home=bodies.map(b=>b.position.clone());
   const update=(site,dt,job,built)=>{
+    if((site===5 || job?.target===5) && !lumen.children.length) populateLumen(lumen);
     ship.visible=job?.id==="mine";
     if(ship.visible) {
       const hangar=built.find(m=>m.userData.defId==="hangar");

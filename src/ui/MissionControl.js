@@ -4,6 +4,8 @@ import { sites, tech, imports, stockKeys, goods, deposits } from "../sim/Campaig
 import { getBuildable } from "../build/Buildables.js";
 import { surfaceCamera } from "../world/Surface.js";
 import { chapters } from "../sim/Story.js";
+import { maneuver, colonyAction } from "../sim/Lumen.js";
+import { covertPanel, colonyPanel } from "./Colony.js";
 import "./mission.css";
 
 const button=(action,label,disabled=false,active=false)=>`<button data-order="${action}" ${disabled?"disabled":""} class="${active?"chosen":""}">${label}</button>`;
@@ -28,6 +30,7 @@ export class MissionControl {
     this.onClose=onClose;
     this.open=false;
     this.tab="Flight";
+    this.plan="solar";
     this.el=document.createElement("div");
     this.el.id="mission";
     this.el.className="hidden";
@@ -49,6 +52,7 @@ export class MissionControl {
     this.open=true;
     this.pending=null;
     this.receipt="";
+    this.message="";
     this.main.scrollTop=0;
     this.el.classList.remove("hidden");
     this.render();
@@ -58,6 +62,20 @@ export class MissionControl {
     if(action==="close") return this.close();
     if(action==="replay") return this.radio.show(key,true);
     if(action==="voice") c.state.story.muted=!c.state.story.muted;
+    if(action==="move") {
+      maneuver(c,Number(key));
+      if(c.state.story.carry) return this.close();
+    }
+    if(action==="plan") {
+      this.plan=key;
+      this.message="";
+    }
+    if(["plot","supply","advance"].includes(action)) {
+      const ok=colonyAction(c,action==="plot"?"place":action,this.plan,Number(key));
+      this.message=ok?"":c.state.job?"Wait for the current flight":this.plan==="remove"?
+        "Keep occupied services online":this.plan==="pump"?"Choose an empty riverbank plot with 3 kits":"Check available kits and choose an empty plot";
+      if(ok && (action==="advance" || c.state.story.log.length>c.state.story.read)) return this.close();
+    }
     this.sound?.play("select");
     if(action==="unload") c.unload();
     if(action==="take") c.withdraw(key);
@@ -74,7 +92,7 @@ export class MissionControl {
     }
     if(action==="dispatch" && c.dispatch(key)) {
       this.sound?.play("build");
-      if(c.state.job.target!=null || key==="recover") return this.close();
+      if(c.state.job.target!=null || ["recover","shelter","ring"].includes(key)) return this.close();
     }
     if(action==="more" || action==="less") {
       setShare(this.groups()[key],key,Number(index),action==="more"?.1:-.1);
@@ -107,7 +125,7 @@ export class MissionControl {
   render() {
     this.next=performance.now()+300;
     const c=this.c,s=c.state,r=c.r;
-    const salvage=this.tab==="Imports" && s.story?.stage==="escaped";
+    const salvage=this.tab==="Imports" && ["escaped","colony"].includes(s.story?.stage);
     this.el.querySelector("header strong").textContent=salvage?"SALVAGE EXCHANGE":titles[this.tab].toUpperCase();
     this.el.querySelector("header span").textContent=this.tab==="Imports"?r.money.toLocaleString()+" credits":
       this.tab==="Research"?Math.floor(s.science)+" / "+(c.bank||250)+" Science":sites[s.site];
@@ -146,11 +164,15 @@ export class MissionControl {
   }
   known(i) {
     const s=this.c.state;
+    if(i===5) return !!s.story?.ring;
     return i<=Math.max(1,s.site,s.farthest||0) || !!s.learned[[null,null,"descent","transfer","radiation"][i]];
   }
   Flight() {
     const c=this.c,s=c.state;
-    return `<div class="route">${sites.slice(0,Math.min(5,Math.max(2,s.site+2,(s.farthest||0)+2))).map((name,i)=>`<div class="${i===s.site?"here":this.known(i)?"":"dark"}"><i></i>${this.known(i)?name:"?"}</div>`).join("")}</div>
+    const t=s.story;
+    const special=s.site===5 ? colonyPanel(c,this.plan,this.message,button):
+      !s.site && t?.stage==="escaped" ? covertPanel(t,button):"";
+    return (special || `<div class="route">${sites.slice(0,Math.min(t?.ring?6:5,Math.max(2,s.site+2,(s.farthest||0)+2))).map((name,i)=>`<div class="${i===s.site?"here":this.known(i)?"":"dark"}"><i></i>${this.known(i)?name:"?"}</div>`).join("")}</div>`)+`
     <h2>${c.objective()}</h2>
     <p>${num(c.r.fuel)} kg fuel   ·   ${c.count("drive")?"Drive online":"Drive missing"}   ·   ${c.count("thruster")} thruster pods</p>
     ${this.orders("drive")}
@@ -159,6 +181,7 @@ export class MissionControl {
       ${s.story.log.map(id=>button("replay/"+id,"▷ "+chapters[id][0])).join(" ")}`:""}`;
   }
   Landing() {
+    if(this.c.state.site===5) return colonyPanel(this.c,this.plan,this.message,button);
     return deposits[this.c.state.site]?`<h2>Surface expedition</h2><p>Ascent included • ${this.c.capacity()} kg cargo. Deploy a field lab to send data, then return samples to orbit.</p>${this.orders("lander")}`:"<h2>Awaiting a landing site</h2>";
   }
   Skimming() {
@@ -166,6 +189,7 @@ export class MissionControl {
   }
   Mining() {
     const s=this.c.state;
+    if(s.site===5) return `<h2>Lumen • Local asteroid belt</h2>${this.orders("hangar")}`;
     return `<h2>Kestrel supply route</h2><p>320 ore · 12 carbon · 25 silicon · 100 water · 800 credits</p>
       ${this.orders("hangar")}<h3>Resupply</h3>${button("auto",s.auto?"Automatic • on":"Automatic • off",false,s.auto)}
       <p>Launch after 60 seconds below 80 kg ore.</p>`;

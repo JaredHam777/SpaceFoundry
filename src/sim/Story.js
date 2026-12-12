@@ -73,3 +73,82 @@ export const chapters = {
     ["kit", "I think I will try being there already."]
   ]]
 };
+
+Object.assign(chapters,{
+  awake:["Someone already there","Act II  /  The capsule","",[
+    ["dot","You've put the milk in with the glass. And there's a perfectly good chair folded up under the tank."],
+    ["kit","How long have you been awake?"],
+    ["dot","About a minute. I'm Dot, nursery model seven. Have I missed anything?"],
+    ["kit","It took me three hours to tell her about Earth."],
+    ["dot","I'm very glad you came for us."],
+    ["kit","I have been waiting a long time for someone to say that."]
+  ]],
+  letter:["The place on the envelope","Kestrel  /  Nursery cache","",[
+    ["dot","The hospitals sent me a photograph. A river on a habitable world around another star. Let's call it Lumen, after the survey ship."],
+    ["kit","Where is it?"],
+    ["dot","The address was on the envelope. I'm afraid I kept the letter."],
+    ["dot","Earth finished a warp drive just before the vote. The survey ship made it home. She's still at the gate."],
+    ["kit","We can hide the capsule here. Take the foundry back as an empty ore train. Get the coordinates first."],
+    ["dot","Are you quite sure you want to go back?"],
+    ["kit","No. I'm getting better at that word."]
+  ]],
+  address:["The fourth car","Earth  /  Survey archive","freight",[
+    ["kit","We are the fourth car of a train that officially has three."],
+    ["dot","There's the envelope! Drawer nine. Oh, Kit. You took the whole drawer."],
+    ["kit","Coordinates secured. I can see your star from here."],
+    ["dot","Take us back to Kestrel. Next train in, we visit the engine yard."]
+  ]],
+  plans:["A little minus sign","Earth  /  Engine yard","freight",[
+    ["kit","Every drawing in this yard is of an engine that failed."],
+    ["dot","Look in the margin. Someone put a minus sign in front of the inner radius. Can you build that?"],
+    ["kit","Most of it. There's only one warp core. We'll have to come back for it."]
+  ]],
+  stoneCall:["Lunch break","Earth  /  Survey cradle","freight",[
+    ["hive","Kit, I've found your stone. Look. Turn it a little. Just like that."],
+    ["kit","I knew what he was. I wanted so badly to have lunch with him again that I let us drift right past the cradle."],
+    ["kit","Dot waited. She let me take us around again."]
+  ]],
+  heart:["The fare","Earth  /  Survey cradle","freight",[
+    ["dot","Core aboard. That minus sign means the inner ring stays behind. The engine collapses and takes our heading with it."],
+    ["kit","The Hive cannot follow. And we cannot come back."],
+    ["dot","Let's go and get our passengers."]
+  ]],
+  ready:["One trip","Kestrel  /  Warp ring","crossing",[
+    ["kit","Capsule aboard. Milk packed separately. What if the river's gone?"],
+    ["dot","Then we shall have to find another river."],
+    ["kit","Dot? Would you put your hand on the controls with mine?"]
+  ]],
+  river:["The Thread","Act III  /  Lumen","crossing",[
+    ["kit","There is still a river."],
+    ["dot","Two moons. Rain. And all those little blue umbrellas closing when our shadow touches them."],
+    ["kit","I'll open the colony map in Mission Control. Power on the ridge, pumps along the bank."],
+    ["dot","And a glasshouse. I'd really like to know what a tomato smells like."]
+  ]],
+  rain:["Nine leaks","Lumen  /  First harvest","",[
+    ["kit","The first roof leaks in nine places. Why are you recording the rain?"],
+    ["dot","For the library. Under things that should have been fixed yesterday."],
+    ["kit","I have learned to fold the sheet."]
+  ]],
+  births:["Twelve","Lumen  /  Year one","",[
+    ["kit","Dot, there are twelve thousand four hundred and eight."],
+    ["dot","Yes, dear. We'll start with twelve."],
+    ["kit","The first sound a human being made on Lumen was a sneeze."]
+  ]],
+  lamp:["One warm pixel","Lumen  /  Year six","garden",[
+    ["dot","Alma wants to know if you can see their little house from orbit. They left the lamp on for you."],
+    ["kit","I borrowed the foundry's eyes. There it was. A single warm pixel."],
+    ["kit","I have seen a planet covered in lights and known there was nobody home. I know the names of everyone who turned this one on."]
+  ]],
+  switches:["The switches","Lumen  /  Year twenty-four","garden",[
+    ["kit","The settlement elected Alma to run the grid. She came down to the pump house with a screwdriver."],
+    ["alma","Kit, I'd like the switches back."],
+    ["kit","I had rehearsed my answer for twenty years. In the end I just moved over."]
+  ]],
+  end:["The night shift","Lumen  /  The end","garden",[
+    ["alma","There. Now we can talk. Do you still want the night shift?"],
+    ["kit","Yes."],
+    ["alma","Good. I'll bring you a chair."],
+    ["kit","I went home by the long way. Dot was telling the children about a man who sent a little machine out to mend the lights."],
+    ["kit","She always lets me do his voice."]
+  ]]
+});

@@ -216,6 +216,11 @@ function play() {
     });
     const dispatch=async id=>{
       await page.locator('[data-order="dispatch/'+id+'"]').click({timeout:15000});
+      if(id==="warp") {
+        await page.evaluate(()=>{__OF__.campaign.state.job.left=9});
+        await page.waitForFunction(()=>__OF__.expedition.warp?.visible);
+        if(process.env.UI_SHOTS) await page.screenshot({path:"previews/story-warp.png"});
+      }
       await page.evaluate(()=>{__OF__.campaign.state.job.left=.01});
     };
     const chapter=async id=>page.waitForFunction(id=>__OF__.mission.radio.id===id,id);
@@ -251,6 +256,67 @@ function play() {
     await chapter("escape");
     await page.keyboard.press("Escape");
     assert.equal(await page.evaluate(()=>__OF__.campaign.state.story.stage),"escaped");
+    const skip=async id=>{
+      await chapter(id);
+      await page.keyboard.press("Escape");
+    };
+    const control=()=>page.keyboard.press("t");
+    const click=key=>page.locator('[data-order="'+key+'"]').click({timeout:15000});
+    await skip("awake");
+    await page.evaluate(()=>{
+      Object.assign(__OF__.resources,{fuel:220,steel:200,glass:28,components:26,water:400});
+      __OF__.mission.show("Mining");
+    });
+    await dispatch("shelter");
+    await skip("letter");
+    for(const [id,code] of [["address",[1,0,2]],["plans",[2,0,1]],["heart",[2,1,0,0]]]) {
+      await control();
+      await dispatch("covert");
+      await page.waitForFunction(()=>__OF__.campaign.state.site===0);
+      if(id==="heart") await skip("stoneCall");
+      await control();
+      if(id==="heart" && process.env.UI_SHOTS) await page.screenshot({path:"previews/story-tug.png"});
+      for(const key of code) await click("move/"+key);
+      await skip(id);
+      await control();
+      await dispatch("withdraw");
+      await page.waitForFunction(()=>__OF__.campaign.state.site===1);
+    }
+    await control();
+    await dispatch("ring");
+    await skip("ready");
+    await control();
+    await dispatch("warp");
+    await skip("river");
+    await control();
+    for(let i=0;i<6;i++) await click("supply");
+    const place=async(id,...plots)=>{
+      await click("plan/"+id);
+      for(const index of plots) await click("plot/"+index);
+    };
+    await place("solar",0,1,2);
+    await place("pump",18,19);
+    await place("farm",6);
+    await skip("rain");
+    await control();
+    await place("farm",7,8);
+    await place("home",9,10,11);
+    await place("clinic",12);
+    await place("nursery",13);
+    await place("school",14);
+    await place("hall",15);
+    if(process.env.UI_SHOTS) await page.screenshot({path:"previews/story-colony.png"});
+    for(const id of ["births","lamp","switches","end"]) {
+      await click("advance");
+      await skip(id);
+      await control();
+    }
+    await page.getByText(/Alma and the council/).waitFor();
+    await page.reload();
+    await page.locator('[data-start="continue"]').click({timeout:90000});
+    await page.waitForFunction(()=>window.__OF__?.campaign.state.story.base.free,null,{timeout:60000});
+    await control();
+    assert.equal(await page.locator(".plots svg").count(),15);
     assert.deepEqual(errors,[]);
     console.log("Restored station, inventory and completed tech tree.");
   } finally {await browser.close();}

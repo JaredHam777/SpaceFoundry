@@ -1,0 +1,28 @@
+#mission .night-train {background:linear-gradient(90deg,#020b16f5,#06152380),url("/story/freight.webp") center/cover;border-radius:8px;padding:16px 22px;margin:12px 0}
+#mission .night-train h3 {margin:8px 0;color:#ffe4a6}
+#mission .night-train h2 {margin:8px 0}
+#mission .night-train progress {max-width:360px;margin:0}
+.gauge {display:flex;align-items:center;justify-content:center;float:right;margin:12px 0 8px 14px;width:30%;height:132px;background:#041423dd;border:1px solid #658b9c;border-radius:8px;gap:8px}
+.gauge svg {height:90%;width:100%}
+.gauge .car {width:22%;background:#284359;line-height:42px;text-align:center;border-radius:6px;border-bottom:5px solid var(--lamp);box-shadow:0 6px 10px -6px var(--lamp)}
+.gauge .matched {color:#71ffb9;background:#116464}
+.lanes {display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:84%}
+.lanes span {height:21px;line-height:21px;text-align:center;background:#07101c;color:#8bffd9;border-radius:3px}
+.lanes .lit {background:repeating-linear-gradient(120deg,#92552c 0 5px,#704223 6px 10px)}
+.lanes .now {outline:1px solid #ffd298}
+@media(max-width:540px){.gauge{float:none;width:100%;margin:0}}
+#mission .settlement h3 {margin-top:0}
+.metrics {display:flex;gap:10px 24px;flex-wrap:wrap;font:14px monospace;margin-bottom:10px;color:#abe8e6}
+.metrics .low {color:#ffc67c}
+.district {display:grid;grid-template-columns:1.55fr 1fr;gap:18px}
+.plots {display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:linear-gradient(#554835,#284a34 35%,#536d3c 70%,#158f9e);padding:6px 6px 12px;border-radius:8px}
+#mission .plots button {display:grid;place-items:center;aspect-ratio:1.16;padding:0;background:#578157;color:#efffd688;border-color:#92af775c;overflow:hidden}
+#mission .plots button.Ridge {background:#877353}
+#mission .plots button.Riverbank {background:#357775;border-bottom:4px solid #5fc4c9}
+#mission .plots button:hover {background:#6c9b81;border-color:white}
+.plots svg {width:98%;display:block}
+.palette {display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#mission .palette button {padding:6px 8px;font-size:13px}
+#mission .palette small {font-size:11px;margin:1px 0}
+#mission .settlement article {margin-top:12px;font-size:13px}
+@media(max-width:740px){.district{grid-template-columns:1fr}}

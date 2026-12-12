@@ -1,3 +1,4 @@
+import { warpField } from "./Lumen.js";
 import * as THREE from "three";
 import { Excavation, nearestStone } from "./Excavation.js";
 import { sites } from "../sim/Campaign.js";
@@ -95,6 +96,7 @@ export class Expeditions {
     if(s.job?.id==="home" || s.story?.log.includes("gate")) this.destination.bodies[0].userData.industrialize();
     if(s.site===1 && !this.stone) this.stone=new Excavation(this.rock,s.cuts);
     if(s.site===1 || s.job?.target===1) this.align(built,dt);
+    if(this.warp) this.warp.visible=s.job?.id==="warp";
     this.label.hidden=!this.travelling;
     document.body.classList.toggle("travelling",this.travelling);
     for(const pod of built) if(pod.userData.defId==="thruster") {
@@ -128,6 +130,20 @@ export class Expeditions {
     const pod=built.find(m=>m.userData.defId==="thruster");
     const heading=pod?v(1,0,0).transformDirection(pod.matrixWorld):v(1,0,0);
     const side=v().crossVectors(heading,up).multiplyScalar(pod?.scale.z??1);
+    if(j.id==="warp") {
+      if(!this.warp) {
+        this.warp=warpField();
+        this.scene.add(this.warp);
+      }
+      this.warp.position.copy(center);
+      this.warp.quaternion.setFromUnitVectors(v(0,0,1),heading);
+      this.warp.children.forEach((ring,i)=>{
+        const f=(i/16+t*5)%1;
+        ring.position.z=(.5-f)*radius*4;
+        ring.scale.setScalar(radius*(.6+f*.45));
+        ring.material.opacity=.48*Math.sin(f*Math.PI)*Math.sin(t*Math.PI);
+      });
+    }
     const [from,to]=[this.destination.bodies[s.site],this.destination.bodies[j.target]];
     const start=from.position.clone(),end=to.position.clone();
     const sweep=smooth(t);
@@ -160,7 +176,7 @@ export class Expeditions {
     }
     camera.lookAt(look);
     camera.updateMatrixWorld();
-    this.label.innerHTML=`<strong>${sites[s.site]} &nbsp; → &nbsp; ${sites[j.target]}</strong><span>${t<.2?"Ignition":t<.8?"Transfer":"Approach"} · ${Math.ceil(j.left)} s</span><progress max="1" value="${t}"></progress>`;
+    this.label.innerHTML=`<strong>${sites[s.site]} &nbsp; → &nbsp; ${sites[j.target]}</strong><span>${t<.2?"Ignition":t<.8?(j.id==="warp"?"Folding space":"Transfer"):"Approach"} · ${Math.ceil(j.left)} s</span><progress max="1" value="${t}"></progress>`;
     return ()=>{from.position.copy(start);to.position.copy(end);};
   }
   guide(camera,hidden) {

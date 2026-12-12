@@ -2,7 +2,7 @@ import { chapters } from "../sim/Story.js";
 import "./story.css";
 
 const root=import.meta.env.BASE_URL+"story/";
-const names={martin:"Martin Vega  /  Mission Control",kit:"Kit  /  Local voice",hive:"Earth Hive  /  Vega simulation",archive:"Martin Vega  /  Recording"};
+const names={dot:"Dot  /  Nursery model 7",alma:"Alma  /  Lumen Council",martin:"Martin Vega  /  Mission Control",kit:"Kit  /  Local voice",hive:"Earth Hive  /  Vega simulation",archive:"Martin Vega  /  Recording"};
 
 export class Radio {
   constructor(c,focus) {
@@ -69,7 +69,7 @@ export class Radio {
     const [who,line]=this.lines[this.index];
     const end=this.index+1===this.lines.length;
     const gate=this.id==="gate" && !this.replay;
-    const portrait=who!=="kit";
+    const portrait=who==="dot"?"dot":who==="kit" || who==="alma"?null:"martin";
     this.el.style.backgroundImage=this.modal && art?"url("+root+art+".webp)":"";
     this.el.innerHTML=`
       <header><small>${location}</small><strong>${title}</strong></header>
@@ -82,7 +82,7 @@ export class Radio {
         </article>`:""}
       <section>
         <div class="transmission">
-          ${portrait?`<img alt="Martin Vega" src="${root}martin.webp">`:'<div class="lens"></div>'}
+          ${portrait?`<img alt="${names[who]}" src="${root}${portrait}.webp">`:'<div class="lens"></div>'}
           <div><small>${names[who]}</small><p aria-live="polite">${line}</p></div>
         </div>
         ${this.modal?`<footer>

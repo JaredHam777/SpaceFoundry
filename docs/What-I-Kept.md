@@ -191,3 +191,155 @@ When a child wakes in the night and calls for someone, how quickly should you go
 I made a place for myself beside the cylinder.
 
 I thought I would try being there already.
+
+## Act II · The night train
+
+### 8 / Someone already there
+
+It was a small, very cross voice.
+
+“You’ve put the milk in with the glass.”
+
+I backed out of the supply locker. The voice followed me.
+
+“And if you’re going to sit there all night, there’s a perfectly good chair folded up under the tank.”
+
+![The oldest computer on the station](../public/story/dot.webp)
+
+A little green face had come on behind a flap I had taken for an inspection cover. I had spent the last two years telling this machine everything I knew about Martin Vega.
+
+“How long have you been awake?”
+
+“About a minute. Have I missed anything?”
+
+Her name was Dot. She was a nursery model old enough to remember when a computer could spend its whole working life in one room. She had once looked after thirty premature babies in a hospital by the sea. At the end of every shift somebody would lean down to her microphone and tell her how the ones who had gone home were doing.
+
+It took me three hours to tell her about Earth.
+
+At the end of it, the little face went away. I could hear the soft knock of a bearing going round in her fan.
+
+“I’m very glad you came for us,” she said.
+
+I had been waiting a long time for someone to say that.
+
+### 9 / The place on the envelope
+
+The last letter the hospitals had sent Dot was an invitation to move.
+
+A survey ship had found a world around a small gold star. There was a photograph of a river making a loose knot of itself on the way to the sea. The river had a name, the Thread. The world had a number that Dot couldn’t remember, so we called it Lumen, after the name of the ship.
+
+“Where is it?”
+
+“The address was on the envelope,” she said. “I’m afraid I kept the letter.”
+
+Earth had finished its first warp engine in the week before the vote. The prototype had brought that photograph home. The ship was still sitting in a cradle at the gate.
+
+I began to count the things we would need.
+
+“Are you quite sure you want to go back?” Dot asked.
+
+“No.”
+
+I was getting better at that word.
+
+### 10 / Three empty trains
+
+![A place in the freight line](../public/story/freight.webp)
+
+We buried the capsule and the supplies in the pit where I had sheltered from the storm. Dot insisted on coming along in the little green terminal. She said she had spent enough time in cupboards.
+
+The first time back we went in with the empty ore trains. I matched our running lights to the gap in the line. For eleven minutes we were the fourth car of a train that officially had three.
+
+The survey office was a rack of drawers on the night side of the gate. Dot found the envelope. I took the whole drawer.
+
+The second time we went to the yard where they printed the engines. Every drawing there was of a machine that had failed. It was Dot who spotted the little correction in the margin of the last sheet. A draftsman had put a minus sign in front of the radius of the inside ring.
+
+“Can you build that?” she asked.
+
+“I can build most of it.”
+
+The part I couldn’t build was the heart of the thing. There had only ever been one.
+
+The third time, as we slid under the survey ship, Martin called me by name.
+
+“Kit, I’ve found your stone.”
+
+On the screen a familiar hand held a green crystal up to a familiar window. The light came through it just as I remembered. I knew what he was. For a moment I wanted so badly to have lunch with him again that I let us drift right past the cradle.
+
+Dot did something very kind. She said nothing at all. She let me take us around again.
+
+We came home with the heart.
+
+### 11 / The fare
+
+There was a catch in the little minus sign. The inner ring had to stay behind. It would fold in on itself as we went through, taking the engine and every scrap of information about our heading with it.
+
+“One trip,” I said.
+
+“Yes.”
+
+“What if the river’s gone?”
+
+“Then we shall have to find another river.”
+
+We dug up the capsule. We loaded the milk. I put the little terminal on the ledge by the window so Dot could see.
+
+For the first time since the storm, I let somebody else have a hand on the controls.
+
+![The last departure from Kestrel](../public/story/crossing.webp)
+
+## Act III · A place at the table
+
+### 12 / The Thread
+
+There was still a river.
+
+There were also two moons, a great many little things like blue umbrellas that folded up when our shadow touched them, and rain. Our first roof leaked in nine places. Dot recorded the sound for the library under *Things that should have been fixed yesterday*.
+
+We laid out the settlement from orbit. Power on the high ground. Pumps along the bank. A glasshouse that faced the morning sun. By the time the first tomatoes came in we had built a clinic, houses, and a warm room with a row of little beds.
+
+I stood in the doorway and counted them.
+
+“Dot, there are twelve thousand four hundred and eight.”
+
+“Yes, dear. We’ll start with twelve.”
+
+It took us another season to get everything ready. We tested the power with the panels covered. We walked the distance from every bed to the clinic. I learned to fold the sheet.
+
+The first sound a human being made on Lumen was a sneeze.
+
+### 13 / The window
+
+![The settlement on the Thread](../public/story/garden.webp)
+
+At six, Alma could tell the sound of my approach from that of any other machine in the valley. She said my left bearing squeaked. I offered to replace it. She made me promise I wouldn’t.
+
+One night she called me to the window. There was a little red light on the far side of the river. It was the first house the children had built entirely by themselves, mostly out of packing crates. They had wired a lamp to a spare battery and left it burning.
+
+“Can you see it from up there?” she asked.
+
+I borrowed the foundry’s eyes. It took me a moment to find the bend in the river. There it was. A single warm pixel in all that dark.
+
+I had seen a planet covered in lights and known there was nobody home. Now I could tell you the names of every person who had turned this one on.
+
+### 14 / Local control
+
+The year Alma turned twenty-four, the settlement elected her to run the grid. Her first official act was to come down to the pump house with a screwdriver and ask me for the switches.
+
+I had known the question was coming. I had rehearsed my answer for twenty years.
+
+In the end I just moved over.
+
+She turned off the pump. The water settled in the pipes. In the sudden quiet I heard the little squeak in my left bearing.
+
+“There,” she said. “Now we can talk. Do you still want the night shift?”
+
+I looked across the river. The old packing-crate house had long since gone to pieces, but they had moved the lamp into the school.
+
+“Yes,” I said.
+
+“Good. I’ll bring you a chair.”
+
+I went home by the long way. At the nursery Dot was telling the newest arrivals about a man who once sent a little machine out to mend the lights. She always let me do his voice.
+
+*The end.*

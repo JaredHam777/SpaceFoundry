@@ -1,4 +1,6 @@
-export const sites = ["Earth", "Kestrel • asteroid", "Luna", "Jupiter", "Europa"];
+import { laterComplete, laterGoal, laterMissions } from "./Lumen.js";
+
+export const sites = ["Earth", "Kestrel • asteroid", "Luna", "Jupiter", "Europa", "Lumen"];
 export const imports = {
   processor:[1,500], shielding:[1,950], steel:[50,650], aluminum:[40,500],
   iron:[30,300], water:[200,200], fuel:[50,850], carbon:[10,100]
@@ -48,6 +50,10 @@ export class Campaign {
   count(id) { return this.built.filter(m=>m.userData.defId===id && !m.userData.paused).length; }
   startStory() {
     const s=this.state;
+    if(s.story?.stage==="escaped") {
+      this.record("awake");
+      if(s.story.shelter) this.record("letter");
+    }
     if(s.story || s.options?.creative) return;
     // Restore the archive for stations that predate the campaign dialogue.
     const reached=Math.max(s.site,s.farthest||0);
@@ -169,7 +175,7 @@ export class Campaign {
     };
     const gate=k=>learned[k] ? "" : "Research "+tech[k][0];
     const story=this.state.story;
-    if(story?.stage==="gate") return list;
+    if(laterMissions(this,add) || story?.stage==="gate") return list;
     if(story?.stage==="local") {
       add("escape","Fly backward through the freight lane","drive",12,{},"",1);
       return list;
@@ -226,7 +232,8 @@ export class Campaign {
       }
     }
     if(m.id==="mine") this.shipment();
-    if(m.id==="shelter") s.story.shelter=true;
+    if(m.id==="escape") this.record("awake");
+    if(s.story) laterComplete(this,m.id);
     if(m.id==="skim") {
       this.adjust({helium:24,hydrogen:12});
       s.flags.jovian=true;
@@ -265,7 +272,7 @@ export class Campaign {
   update(dt,power) {
     const s=this.state;
     if(s.job && (s.job.left-=dt)<=0) this.complete(s.job);
-    if(s.auto && s.learned.logistics && this.count("hangar") && !s.job && !s.flight && this.r.ore<80 && (!s.story || ["outbound","escaped"].includes(s.story.stage))) {
+    if(s.auto && s.learned.logistics && this.count("hangar") && !s.job && !s.flight && this.r.ore<80 && (!s.story || s.story.stage==="outbound" || s.story.stage==="escaped" && s.site!==0)) {
       s.tug=(s.tug??60)-dt;
       if(s.tug<=0) {
         this.dispatch("mine");
@@ -307,8 +314,7 @@ export class Campaign {
     if(s.flight) return "Surface link active • deploy, sample and return";
     if(s.job) return s.job.title+" • "+Math.ceil(s.job.left)+" s";
     const stage=s.story?.stage;
-    if(stage==="escaped") return s.story.shelter?"Act II • Nursery supplies hidden • 12,408 embryos secure":
-      s.site===1?"Act II • Use the Mining Hangar to hide nursery supplies":"Act II • Return to Kestrel to hide nursery supplies";
+    if(stage==="escaped" || stage==="colony") return laterGoal(s);
     if(stage==="local") return "Local control • Launch through the freight lane";
     if(stage==="gate") return "Review the receipt • Refuse the transfer";
     if(stage==="pod") return "12,408 embryos secure • Escort the pod to Earth";
