@@ -7,7 +7,7 @@ Current prototype decisions (v0.8) supersede the earlier proposals below.
 See the [implementation backlog](BACKLOG.md) for dependencies, controls and tests.
 
 - The station is in zero gravity. Hatches are the normal way to leave and return.
-- Machines automatically draw from and contribute to a single station inventory.
+- Wall machines need pipes. Each material can use the shared station inventory or a direct connection to a compatible neighbor.
   No manual connections are required. Visible service lines are decorative.
 - The enclosed ore separator and smelter compete for ore and yield aluminum
   and iron respectively. Inspection shows live stock and rate for each material.
@@ -237,7 +237,7 @@ we build against.
 - **Modules** snap to anchor rings on the station hull. The seed tube has end anchors (to extend
   along the axis) and circumferential side anchors (to bolt on radial modules).
 - **Machines** snap to wall sockets inside a module.
-- **Production** connects to station inventory immediately on placement.
+- **Production** starts after all rack ports are connected. Full production bays have built-in storage connections.
 - **Power** has no physical network. Everything placed is assumed wired to the station bus, so
   power is a single station-wide pool. See section 13.
 

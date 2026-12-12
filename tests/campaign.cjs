@@ -40,6 +40,11 @@ function play() {
     const mesh=b.commit();
     check(mesh,id+" "+b.result.reason);
     b.clear();
+    if(mesh.ports) {
+      __OF__.machinePanel.show(mesh);
+      document.getElementById("pipe-all").click();
+      __OF__.machinePanel.close();
+    }
     if(rack) socket++; else x+=8;
   }
   check(!c.dispatch("travel"),"No engine");

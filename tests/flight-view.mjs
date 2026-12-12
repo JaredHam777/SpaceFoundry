@@ -1,12 +1,28 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { FlightView } from "../src/player/FlightView.js";
+import { OrbitClock, ORBIT_PERIOD } from "../src/core/OrbitClock.js";
 
 
 const body = new THREE.Group();
 const camera = new THREE.PerspectiveCamera();
 const view = new FlightView(body,camera);
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, a+" != "+b);
+
+const sunClock=new OrbitClock();
+sunClock.period=180;
+sunClock.update(90);
+near(sunClock.solarFactor,0);
+sunClock.update(89.95);
+const beforeWrap=sunClock.sunDir.clone();
+sunClock.update(.1);
+near(sunClock.solarFactor,1);
+near(beforeWrap.angleTo(sunClock.sunDir),.1*2*Math.PI/ORBIT_PERIOD);
+const resumed=new OrbitClock();
+resumed.period=sunClock.period;
+resumed.t=sunClock.t;
+resumed.update(0);
+near(resumed.sunDir.distanceTo(sunClock.sunDir),0);
 
 function check() {
   view.update([]);

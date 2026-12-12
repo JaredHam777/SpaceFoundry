@@ -17,7 +17,14 @@ Steel, iron and aluminum were construction inputs. Arrays required silicon, whic
 
 ## Starting a campaign
 
-New stations carry 395 steel, 100 iron, 190 aluminum, 20 silicon, 500 water, 130 fuel, one processor and 5,000 credits. Construction draws from the station. Dismantling refunds the materials. The optional first production tutorial adds 12 kg of ore. Mount an Ore Separator under **Q → Production** to turn it into aluminum. A smelter producing iron also completes the introduction. **P** lets you skip it.
+New stations carry 395 steel, 100 iron, 190 aluminum, 20 silicon, 500 water, 130 fuel, one processor and 5,000 credits. Buy additional processors at the Freight Terminal for 500 credits each. Dismantling refunds construction materials.
+
+The optional tutorial adds 12 kg of ore. Mount an Ore Separator or Smelter under **Q → Production**, inspect it with **E** and choose **Connect open ports to wall**. Use **Tab** to skip the tutorial from the pause menu.
+
+**Routing pipes.** Each wall machine needs every input and output connected. Choose an endpoint for each port or select **Place**, aim at a highlighted diamond and click. Use **Disconnected** to remove a pipe. Full production bays have built-in wall feeds.
+
+- Wall pipes use station stock. Set **Keep for building** on a wall input to protect that amount from all production lines.
+- Direct pipes connect matching materials on adjacent or opposite machines. A smelter feeding a furnace directly keeps station iron available for construction. Connect the furnace’s carbon and steel ports too. If any machine stalls, the linked chain stops without consuming stock.
 
 **Creative** has independent toggles for unlimited construction materials, fuel and production feedstock, unlocked technology, full power, instant construction and the tutorial. With technology progression enabled, start at Earth or Kestrel. With all technology unlocked, start at any orbit. A start beyond Kestrel includes four components to bootstrap a Mining Hangar with finite resources. The drone and lander retain physical payload limits.
 

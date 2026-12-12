@@ -4,8 +4,10 @@ export function inputGroups(lines) {
   const groups={};
   for(const line of lines) {
     const {recipe}=line;
-    for(const [key,fraction] of Object.entries(recipe.inputs??{[recipe.in]:1}))
+    for(const [key,fraction] of Object.entries(recipe.inputs??{[recipe.in]:1})) {
+      if(line.machine.ports && line.machine.ports[key].link!=="wall") continue;
       (groups[key]??=[]).push({...line,demand:recipe.rate*fraction,fraction});
+    }
   }
   return groups;
 }

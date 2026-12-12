@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { survey } from "./Destinations.js";
+import { survey } from "./OrbitalGlobe.js";
 
 // Granular albedo and fine relief at the scale of the landing pad.
 function regolith(ice,rand) {
@@ -84,12 +84,10 @@ export function surfaceCamera(renderer,canvas,site,sector,base) {
   const sky=new THREE.Points(stars,new THREE.PointsMaterial({size:1,sizeAttenuation:false}));
   sky.scale.set(190,60,1);sky.position.z=-100;scene.add(sky);
   const planet=add(new THREE.SphereGeometry(ice?16:2.3,96,64),ice?0xd79058:0x397bb5,ice?31:-4,ice?5:10,-80);
-  if(ice) {
-    planet.material.color.set(0xd7dff2);
-    planet.material.map=survey(3);
-    planet.material.emissive.set(0x14233f);
-    planet.rotation.set(.3,-.7,-.18);
-  }
+  planet.material.color.set(ice?0xd7dff2:0xffffff);
+  planet.material.map=survey(ice?3:0);
+  planet.material.emissive.set(ice?0x14233f:0x072043);
+  planet.rotation.set(-.31,.3,-.18);
 
   // Descent stage, insulated payload canisters and splayed feet.
   planet.castShadow=false;
@@ -141,7 +139,7 @@ export function surfaceCamera(renderer,canvas,site,sector,base) {
   sun.shadow.dispose();
   scene.traverse(m=>{
     m.geometry?.dispose();
-    m.material?.map?.dispose();
+    if(m!==planet) m.material?.map?.dispose();
     m.material?.dispose();
   });
 }

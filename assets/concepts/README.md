@@ -24,6 +24,7 @@ Create concept photos before building a new scene. Save the visual targets here,
 | 08 | 08_build_ui_mock.png | Placement close-up: blueprint hologram on a wall, green guideline beam to a target port, info card with power draw and cost, hotkey hint bar. |
 | 09 | [09_expedition.png](09_expedition.png) | Lunar landing, Europa ice, Jovian gas collection and station research racks. [Prompt and scene direction](09_expedition.md). |
 | 10 | [10_transfer_mining.png](10_transfer_mining.png) | Chase camera, drone sampling and telescoping drill. [Prompt](10_transfer_mining.md). |
+| 13 | [Pipe routing](13_pipes.png) | Blue inlets, orange outlets, steel couplings and a clear flight path. [Game capture](../../previews/pipe-station.png). |
 
 ## What we take from each, concretely
 

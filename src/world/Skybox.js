@@ -11,20 +11,22 @@ export function createSkybox() {
     depthWrite: false,
     uniforms: {
       sunDir:{value:new THREE.Vector3()},
-      strength:{value:1},
       storm:{value:0}, flareTime:{value:0},
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
       void main() {
         vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        // Infinite sky. Ignore camera translation and keep the disc behind
+        // even the largest planets during transfers.
+        vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
+        gl_Position = clip.xyww;
       }
     `,
     fragmentShader: /* glsl */`
       varying vec3 vDir;
       uniform vec3 sunDir;
-      uniform float strength, storm, flareTime;
+      uniform float storm, flareTime;
 
       float hash(vec3 p) {
         p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -60,12 +62,13 @@ export function createSkybox() {
         vec3 col = vec3(0.0) + nebul + starCol * stars;
         // Angular disc and optical bloom follow the same direction as the shadow light.
         float r=length(d-sunDir);
-        float disc=1.-smoothstep(.014,.016,r);
-        float rim=exp(-r*66.)*1.6+exp(-r*12.)*.26;
+        float disc=1.-smoothstep(.026,.029,r);
+        float rim=exp(-r*47.)*3.2+exp(-r*10.)*.56;
         vec3 axis=normalize(cross(sunDir,vec3(0.,1.,0.)));
         float angle=atan(dot(d,axis),dot(d,cross(axis,sunDir))+1e-7);
-        float rays=pow(abs(cos(6.*angle)),32.)*exp(-r*26.)*.55;
-        col+=strength*(vec3(1.,.69,.38)*(rim+rays)+vec3(1.25)*disc);
+        float rays=pow(abs(cos(4.*angle+.72)),72.)*exp(-r*16.)*.85;
+        float corona=noise(d*48.)*.36+.72;
+        col+=vec3(1.,.73,.44)*(rim*corona+rays)+vec3(1.4,1.26,1.1)*disc;
         if(storm>0.) {
           float t=flareTime;
           float strand=noise(d*24.+t*.26);

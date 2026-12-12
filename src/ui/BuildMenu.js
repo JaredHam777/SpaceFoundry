@@ -1,5 +1,6 @@
 import { icon } from "./Inventory.js";
 import { BUILDABLES } from "../build/Buildables.js";
+import { drillSeconds, drillYield, imports } from "../sim/Campaign.js";
 
 const icons = {
   Structure: "M3 19V7l9-4 9 4v12l-9 3z M3 7l9 4 9-4M12 11v11",
@@ -28,9 +29,25 @@ export function placementTarget(def) {
   return "Inside only · Free wall socket";
 }
 
+function productionInfo(item,input) {
+  const rateRows=(parts,rate)=>Object.entries(parts).map(([key,fraction])=>
+    `<div class="catalog-material"><span>${icon(key)}${key==="money"?"credits":key}</span>
+      <strong>${Number((fraction*rate).toFixed(2))}${key==="money"?" cr":" kg"}</strong></div>`).join("");
+  if(item.id==="auger") return `<h4>Input</h4>Kestrel asteroid
+    <h4>Output per ${drillSeconds} s at full power</h4>${rateRows(drillYield,1)}`;
+  const p=item.process;
+  if(!p) return "";
+  const supply=item.specialist?"Uses station storage directly.":
+    "Inspect ["+(input?.label("interact")??"E")+"] to route pipes to storage or another machine.";
+  return `<div class="catalog-recipe"><h4>Inputs / min</h4>${rateRows(p.inputs??{[p.in]:1},p.rate*60)}
+    <h4>Outputs / min</h4>${rateRows(p.outputs??{[p.out]:1},p.rate*60)}
+    <p>Rates at full power. ${supply}</p></div>`;
+}
+
 export class BuildMenu {
-  constructor(onSelect,onClose,hotbar,campaign) {
+  constructor(onSelect,onClose,hotbar,campaign,input) {
     this.campaign=campaign;
+    this.input=input;
     this.hotbar = hotbar;
     this.category = campaign?"Structure":"Production";
     this.onSelect = onSelect;
@@ -137,16 +154,19 @@ export class BuildMenu {
     card.classList.add("selected");
     this.highlighted = item;
     const power = item.power;
+    const processor=item.cost.processor || item.id==="freight";
     const cost = Object.entries(item.cost).map(([name,amount]) =>
       `<div class="catalog-material ${this.campaign && !this.campaign.state.options?.unlimited && this.campaign.r[name]+1e-8<amount?"missing":""}"><span>${icon(name)}${name}</span><strong>${this.campaign?.state.options?.unlimited?"∞ / ":this.campaign?Math.floor(this.campaign.r[name])+' / ':''}${amount} kg</strong></div>`).join("");
     this.info.innerHTML = `
       <img alt="" src="${import.meta.env.BASE_URL}catalog/${item.art??item.id}.webp">
       <h3>${item.name}</h3>
       <p>${item.description??descriptions[item.id]}</p><p class='shortage'>${this.campaign?.buildReason(item)??''}</p>
+      ${processor?`<p class="catalog-source">${icon("processor")}Processors are import-only. Buy them at the Freight Terminal for ${imports.processor[1]} credits each.</p>`:""}
+      ${productionInfo(item,this.input)}
       <h4>Placement</h4><div>${placementTarget(item)}</div>
       ${power ? `<h4>${power.generate ? "Peak output" : "Power draw"}</h4>
         <div>${(power.draw ?? power.generate)/1000} kW</div>` : ""}
-      <h4>Build cost</h4>${cost}`;
+      <h4>Build cost</h4>${cost||"Free"}`;
     this.info.scrollTop = 0;
   }
 }

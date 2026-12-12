@@ -69,10 +69,14 @@
 #mission button {transition:background .14s,transform .12s}
 #mission .route .dark i {background:black;clip-path:none}
 #mission footer {min-height:44px;color:#85eed2}
-#mission main:has(.freight),#mission main:has(.route) {padding-top:32px}
-#mission section:has(.route),#mission section:has(.freight) {height:min(535px,90vh)}
-#mission section:has(.route) h2 {margin-top:28px}
-#mission .route {padding:34px 0;margin-bottom:15px}
+#mission main:has(.freight) {padding-top:32px}
+#mission section:has(.freight) {height:min(535px,90vh)}
+#mission .route {padding:16px 0;margin-bottom:15px}
+#mission .flight-checks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px 20px;margin:16px 0}
+#mission .flight-checks h3 {font-size:13px;border-bottom:1px solid #2d4555;margin:0 0 6px;padding-bottom:6px}
+#mission .flight-checks span {display:inline-block;width:22px}
+#mission .flight-checks .ready {color:#88cfc3}
+#mission .flight-checks .needed {color:#ffcf91}
 @media(max-width:720px) {
   #mission .science-layout {display:block}
   #mission .branches button {font-size:12px;padding:4px}
@@ -90,6 +94,9 @@
 #build-menu-info img {height:clamp(70px,16vh,145px)}
 #build-menu-info h4 {margin-top:10px}
 #build-menu-info .catalog-material {padding:4px 0}
+#build-menu-info p.catalog-source {margin-top:8px;color:#86def7}
+#build-menu-info .catalog-recipe strong {color:#a5e9da}
+#build-menu-info .catalog-recipe p {font-size:13px;margin-top:6px}
 #build-menu .build-card kbd:empty {display:none}
 #build-menu .build-card:disabled.selected span {color:#fff}
 #build-menu .catalog-shell {height:min(790px,93vh)}

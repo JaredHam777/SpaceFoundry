@@ -1,4 +1,5 @@
 import { PlacementCutaway } from "./PlacementCutaway.js";
+import { addPorts, connect } from "../sim/Pipes.js";
 import { external, extent, moduleHalfSize } from "../world/Station.js";
 import { radius as coreRadius } from "../world/Collision.js";
 import { finishHardware } from "../world/Finishes.js";
@@ -182,6 +183,7 @@ export class BuildSystem {
     else this.scene.remove(target);
     if(!this.world.campaign?.state.options?.unlimited) this.world.campaign?.adjust(getBuildable(target.userData.defId).cost);
     this.built.splice(this.built.indexOf(target),1);
+    for(const key of Object.keys(target.ports??{})) connect(target,key,null);
     return target;
   }
 
@@ -394,6 +396,10 @@ export class BuildSystem {
     mesh.userData.status = def.status || "IDLE";
     mesh.userData.actualDraw = 0;
     mesh.userData.throughput = 0;
+    if(def.kind==="machine" && def.process) {
+      addPorts(mesh,def.process);
+      mesh.shaftRack=this.world.station.inVerticalBay(pos);
+    }
     if (anchor) {
       if (!this.world.station.attach(mesh,anchor)) return null;
     } else {

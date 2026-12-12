@@ -9,7 +9,7 @@ const server = await createServer({
 try {
   await server.listen();
   const env = {...process.env, TEST_URL:server.resolvedUrls.local[0]};
-  for (const test of ["controls","edit","production","mouse-look","junctions","collision","collar","decks","placement-preview","campaign","walk","expedition","frontier"]) {
+  for (const test of ["controls","edit","production","pipes","mouse-look","junctions","collision","collar","decks","placement-preview","campaign","walk","expedition","frontier"]) {
     const child = spawn(process.execPath, ["tests/"+test+".cjs"], {env,stdio:"inherit"});
     const [code] = await once(child,"exit");
     if (code !== 0) process.exitCode = 1;

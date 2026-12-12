@@ -28,6 +28,10 @@ const assert=require("node:assert/strict");
         b.clear();
       }
       attach("drill",2,3);
+      __OF__.machinePanel.show(b.built.at(-1));
+      if(document.getElementById("route-ore").value!=="") throw Error("New machines must start disconnected");
+      document.getElementById("pipe-all").click();
+      __OF__.machinePanel.close();
       attach("dock",-2,-3);
       __OF__.flightView.setHeading(0);
     });

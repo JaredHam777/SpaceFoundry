@@ -1,6 +1,7 @@
 import { getBuildable } from "../build/Buildables.js";
 import { Vector3 } from "three";
 import { stockKeys } from "./Campaign.js";
+import { serializePorts, restorePorts } from "./Pipes.js";
 
 const version=2;
 const prefix="foundry.slot.";
@@ -20,9 +21,11 @@ export function listSaves() {
 }
 const stocks=[...stockKeys,"battery","money","reserve"];
 export function saveCampaign(c,orbit,slot=c.slot) {
-  const layout=c.built.map(({userData:u,position,rotation})=>({
-    id:u.defId,pos:position.toArray(),yaw:rotation.y,paused:u.paused,weights:u.weights,vertical:u.shaft??u.vertical,retrofit:u.retrofit
-  }));
+  const layout=c.built.map(mesh=>{
+    const {userData:u,position,rotation}=mesh;
+    return {id:u.defId,pos:position.toArray(),yaw:rotation.y,paused:u.paused,weights:u.weights,
+      vertical:u.shaft??u.vertical,retrofit:u.retrofit,pipes:serializePorts(mesh,c.built)};
+  });
   const seed=c.station.solids.filter(s=>s.section.userData.retrofit&&!s.section.userData.defId).map(s=>s.section.position.toArray());
   const eva=c.player.group.position.toArray();
   const {firstPerson,radius,pitch,yaw}=c.view;
@@ -41,6 +44,7 @@ export function restoreCampaign(c,orbit,build) {
   }
   // A loop may have lost its original parent. Expand from all reachable ports.
   const queue=data.layout.slice();
+  const installed=new Map();
   while(queue.length) {
     let added=false;
     for(const record of queue.slice()) {
@@ -56,11 +60,13 @@ export function restoreCampaign(c,orbit,build) {
       if(retrofit) station.retrofit(mesh);
       mesh.userData.paused=paused;
       mesh.userData.weights=record.weights;
+      installed.set(record,mesh);
       queue.splice(queue.indexOf(record),1);
       added=true;
     }
     if(!added) throw Error("Disconnected campaign layout");
   }
+  restorePorts(data.layout,data.layout.map(record=>installed.get(record)));
   if(data.state.learned.storage) c.r.batteryCapacity=15_000_000;
   Object.assign(c.r,data.inventory);
   c.state=data.state;

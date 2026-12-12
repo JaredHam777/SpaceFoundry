@@ -16,18 +16,20 @@ export class OrbitClock {
   }
 
   update(dt) {
-    this.t = (this.t + dt) % this.period;
-    const a = (this.t / this.period) * Math.PI * 2;
+    // Save elapsed time across power cycles so the sky never jumps when a
+    // three-minute battery cycle wraps or a player resumes a save.
+    this.t += dt;
+    const a = (this.t % ORBIT_PERIOD / ORBIT_PERIOD) * Math.PI * 2;
     // Sun sweeps around the station in the orbital plane with a slight axial tilt.
     this.sunDir.copy(this.noon).multiplyScalar(Math.cos(a)).addScaledVector(this.tangent, Math.sin(a));
   }
 
-  get phase() { return this.t / this.period; }
+  get phase() { return (this.t % this.period) / this.period; }
 
   /** 0..1 how much sunlight reaches the station (eclipse shortens this). */
   get solarFactor() {
-    // Simple model: daylight when the sun is roughly facing the station's sunward side.
-    const f = this.sunDir.dot(this.noon);
+    // Preserve production, eclipse duration and the station light envelope.
+    const f = Math.cos(this.phase * 2 * Math.PI);
     return THREE.MathUtils.clamp(f * 1.4 + 0.1, 0, 1);
   }
 

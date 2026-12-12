@@ -25,3 +25,43 @@ assert.equal(c.state.science,0);
 c.update(10,.5);
 assert.equal(c.state.science,3.75);
 console.log("Passed data dependency, early Science pacing, bank limits, power and lab removal.");
+
+const route=new Campaign({fuel:65,processor:0,aluminum:10,components:4},
+  ["console","drive","airlock","thruster","lab","survey"].map(machine));
+const s=route.state;
+s.site=1;
+s.flags.mined=true;
+s.learned={metallurgy:true,chemistry:true,fabrication:true};
+const flight=()=>route.missions().find(m=>m.id==="travel");
+for(const key of ["descent","boring","logistics"]) {
+  assert.ok(route.objective().includes(tech[key][0]));
+  assert.equal(flight().reason,"Research "+tech[key][0]);
+  s.science=tech[key][1];
+  assert.ok(route.research(key));
+}
+assert.equal(route.objective(),"Build Mining Hangar");
+route.built.push(machine("hangar"));
+assert.equal(flight().reason,"");
+assert.match(route.objective(),/Transfer to Luna/);
+assert.ok(route.departureChecks(2,flight().cost).every(check=>check.done));
+route.r.fuel=64;
+assert.match(route.objective(),/Need 1 fuel/);
+route.r.fuel=65;
+assert.ok(route.dispatch("travel"),"the Lander Bay can be built after departure");
+route.update(12,1);
+assert.match(route.objective(),/Build Lander Bay/);
+route.built.push(machine("lander"));
+route.r.fuel=20;
+assert.match(route.objective(),/processor/);
+route.r.processor=1;
+assert.match(route.objective(),/Land with field lab/);
+assert.ok(route.dispatch("base"));
+route.update(7,1);
+assert.match(route.objective(),/Deploy/);
+route.surface("deploy");
+assert.match(route.objective(),/ilmenite/);
+route.surface("extract");
+assert.match(route.objective(),/Ascend/);
+route.surface("return");
+assert.match(route.objective(),/Vacuum sintering/);
+console.log("Passed Luna research, launch requirements and surface guidance.");

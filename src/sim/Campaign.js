@@ -7,6 +7,8 @@ export const imports = {
 };
 export const payload = 40;
 export const kit = {components:4, processor:1, aluminum:10};
+export const drillYield = {ore:90,carbon:4,silicon:8,water:25,money:200};
+export const drillSeconds = 12;
 export const deposits = {
   2:["Shackleton rim","Polar basin","Basalt shelf","South ridge"],
   4:["Conamara Chaos","Blue fracture","Salt flats","Ice raft"]
@@ -36,6 +38,12 @@ export const upgrades = {
   relay:["Signal compression",120,["telemetry"],[],[],"Double data sent by every surface field lab."]
 };
 Object.assign(tech,upgrades);
+const transferTech = {2:["descent","logistics"],3:["transfer"],4:["radiation"]};
+const flightHardware = {
+  console:"Mission Control", airlock:"Airlock", thruster:"Thruster Pod", drive:"Transfer Drive", hangar:"Mining Hangar"
+};
+const sources = {shielding:"Freight Terminal", ceramic:"Ceramic Foundry", coolant:"Cryogenic Plant",
+  fuel:"Propellant Works or Freight Terminal", aluminum:"Ore Separator or Freight Terminal"};
 export const requirements = Object.fromEntries(Object.entries(tech).flatMap(([key,t])=>t[4].map(id=>[id,key])));
 export const goods = obj => Object.entries(obj).map(([k,v])=>v+" "+k).join(" · ");
 export const stockKeys = "steel iron aluminum ore carbon silicon water hydrogen oxygen fuel glass components processor shielding ilmenite ceramic helium coolant ice".split(" ");
@@ -171,17 +179,48 @@ export class Campaign {
     this.adjust({money:-price,[id]:qty});
     return true;
   }
+  // Walk prerequisites in research order. The HUD and dispatch panel both
+  // use the first unfinished step, even while its child is still concealed.
+  researchPath(target) {
+    const path=new Set();
+    const visit=key=>{
+      if(path.has(key)) return;
+      for(const parent of tech[key][2]) {
+        if(!this.state.learned[key] || this.state.learned[parent]) visit(parent);
+      }
+      path.add(key);
+    };
+    for(const key of transferTech[target]??[]) visit(key);
+    return [...path];
+  }
+  departureChecks(target,cost,order="travel") {
+    const s=this.state;
+    const checks=(order==="travel"?this.researchPath(target):[]).map(key=>({
+      type:"Research", label:tech[key][0], done:!!s.learned[key],
+      hint:"Research "+tech[key][0]
+    }));
+    for(const [id,name] of Object.entries(flightHardware)) {
+      if(id==="hangar" && target<=1) continue;
+      checks.push({type:"Hardware",label:name,done:!!this.count(id),
+        hint:id==="thruster"?"Install Thruster Pod outside":"Build "+name});
+    }
+    for(const [key,amount] of Object.entries(cost)) {
+      const hint=this.missing({[key]:amount});
+      checks.push({type:"Supplies",label:amount+" "+key,done:!hint,
+        hint:sources[key]?hint+" • "+sources[key]:hint});
+    }
+    return checks;
+  }
   // Re-evaluate prerequisites on dispatch, including the inventory reservation.
   missions() {
     const {site,flags,learned,flight,job,bases}=this.state;
     const list=[];
     const add=(id,title,device,seconds,cost,gate="",target=null)=>{
       const burn=target!==null;
-      const systems=burn && (!this.count("console")?"Install Mission Control":!this.count("thruster")?"Install Thruster Pod outside":
-        !this.count("airlock")?"Install Airlock":this.away?"Return inside":(this.state.drilling || this.state.extension>0)?"Retract drill first":
-        target>1 && !this.count("hangar")?"Build Mining Hangar for resupply":"");
+      const systems=burn && (this.away?"Return inside":(this.state.drilling || this.state.extension>0)?"Retract drill first":"");
       const reason=job ? "In progress" : flight ? "Recall lander first" : gate || systems ||
-        (device && !this.count(device) ? "Install "+({drive:"Transfer Drive",lander:"Lander Bay",skimmer:"Cloud Skimmer",hangar:"Mining Hangar"}[device]) : this.missing(cost));
+        (burn ? this.departureChecks(target,cost,id).find(check=>!check.done)?.hint??"" :
+         device && !this.count(device) ? "Install "+({drive:"Transfer Drive",lander:"Lander Bay",skimmer:"Cloud Skimmer",hangar:"Mining Hangar"}[device]) : this.missing(cost));
       list.push({id,title,device,seconds,cost,reason,target});
     };
     const gate=k=>learned[k] ? "" : "Research "+tech[k][0];
@@ -202,11 +241,11 @@ export class Campaign {
     if(flags.mined && learned.logistics) add("mine","Dispatch mining ship","hangar",36,{});
     if(site===1 && story?.stage==="escaped" && !story.shelter)
       add("shelter","Cache nursery supplies behind Kestrel","hangar",18,{water:200,glass:10,components:8});
-    if(site===1) add("travel","Transfer to Luna","drive",12,{fuel:65},gate("descent") || gate("logistics"),2);
-    if(site===2) add("travel","Slingshot to Jupiter","drive",16,{fuel:180,ceramic:12,shielding:1},gate("transfer"),3);
+    if(site===1) add("travel","Transfer to Luna","drive",12,{fuel:65},"",2);
+    if(site===2) add("travel","Slingshot to Jupiter","drive",16,{fuel:180,ceramic:12,shielding:1},"",3);
     if(site===3) {
       add("skim","Lower balloon into the cloud tops","skimmer",12,{fuel:8},gate("telemetry"));
-      add("travel","Cross to Europa","drive",12,{fuel:65,coolant:12,shielding:1},gate("radiation"),4);
+      add("travel","Cross to Europa","drive",12,{fuel:65,coolant:12,shielding:1},"",4);
     }
     if(site>1 && !(site===3 && story?.stage==="outbound")) add("back","Return to "+sites[site-1],"drive",10,{fuel:25},"",site-1);
     if(site===4 && story?.stage==="outbound" && story.log.includes("jupiter"))
@@ -294,9 +333,9 @@ export class Campaign {
       s.extension=Math.min(1,(s.extension||0)+dt*power/3);
       if(s.extension===1) {
         s.cut=(s.cut||0)+dt*power;
-        if(s.cut>=12) {
-          s.cut-=12;
-          this.adjust({ore:90,carbon:4,silicon:8,water:25,money:200});
+        if(s.cut>=drillSeconds) {
+          s.cut-=drillSeconds;
+          this.adjust(drillYield);
           s.loads++;
         }
       }
@@ -320,9 +359,31 @@ export class Campaign {
       if(s.site===4) this.record("signal");
     }
   }
+  researchGoal(key) {
+    if(!this.count("survey") && !this.state.data && !Object.keys(this.state.bases).length)
+      return "Build Orbital Survey to collect research data";
+    if(!this.count("lab")) return "Build a Research Lab to turn data into Science";
+    const [name,price]=tech[key];
+    return "Research Lab • "+name+" • "+price+" Science";
+  }
+  landingGoal() {
+    const s=this.state,luna=s.site===2;
+    const sample=luna?"ilmenite":"ice";
+    const lab=s.flags[luna?"lunar":"europa"];
+    if(s.flight) {
+      if(s.flight.kit) return "Deploy the field lab";
+      if(!s.flags[luna?"sample":"ice"] && !s.flight.cargo[sample] && this.free()>=10)
+        return "Collect "+sample+" in sector 01";
+      return "Ascend and unload at the station";
+    }
+    if(!this.count("lander")) return "Build Lander Bay at an end window";
+    const order=this.missions().find(m=>m.id===(lab?"land":"base"));
+    if(order?.reason) return "Lander Bay • "+order.reason;
+    return "Lander Bay • "+(lab?"Land with empty hold":"Land with field lab")+" • return "+sample;
+  }
   objective() {
     const s=this.state;
-    if(s.flight) return "Surface link active • deploy, sample and return";
+    if(s.flight) return this.landingGoal();
     if(s.job) return s.job.title+" • "+Math.ceil(s.job.left)+" s";
     const stage=s.story?.stage;
     if(stage==="escaped" || stage==="colony") return laterGoal(s);
@@ -333,22 +394,30 @@ export class Campaign {
     if(!stage && s.flags.complete) return "Europa observatory online";
     if(s.inventory.regolith) return this.away?"Return through the airlock":this.count("dock")?"Connect to Cargo Dock • unload regolith":"Mount a Cargo Dock on an interior wall";
     if(s.options?.creative && s.options.technology) return "Creative • build freely or choose a flight";
+    const travel=this.missions().find(m=>m.id==="travel");
     if(!s.site) {
       if(!this.count("airlock")) return "Build an Airlock at an end window";
-      if(!this.count("junction") && !this.station?.solids.some(o=>o.section.userData.retrofit)) return "Add a Junction before capping an end with thrusters";
+      if(!this.count("thruster") && !this.count("junction") && !this.station?.solids.some(o=>o.section.userData.retrofit)) return "Add a Junction before capping an end with thrusters";
       if(!this.count("thruster")) return "Exit airlock • mount Thruster Pod on an end window";
-      return this.count("drive")?"Dispatch the station to Kestrel":"Build Transfer Drive at an end window";
+      if(!this.count("drive")) return "Build Transfer Drive at an end window";
+      return travel.reason || "Mission Control • "+travel.title;
     }
-    if(!s.flags.mined) return "Fly outside to Kestrel • hold Interact to mine";
+    if(s.site===1 && !s.flags.mined) return "Fly outside to Kestrel • hold Interact to mine";
     if(s.site===1 && s.story?.log.includes("stone") && !s.story.log.includes("flare"))
       return "Head outside for a second mining trip to Kestrel";
-    if(!this.count("survey")) return "Install an Orbital Survey bay";
-    if(!this.count("lab")) return "Build a Research Lab • use it to spend Science";
-    if(!s.learned.descent) return !s.learned.metallurgy?"Interact with the Research Lab • Carbon metallurgy":"Use the lab to develop propulsion and assembly";
-    if(s.site===1 && !this.count("hangar")) return "Research Autonomous mining and build a Mining Hangar";
-    if(!s.flags.lunar || !s.flags.sample) return s.site===1?"Build Lander Bay • depart for Luna":"Use Lander Bay • deploy a lab and return ilmenite";
-    if(!s.flags.jovian) return s.site===2?"Study your samples in the Research Lab":"Use the Cloud Skimmer to collect gas";
-    if(!s.flags.europa || !s.flags.ice) return s.site===3?"Research helium refrigeration and radiation hardening":"Deploy a field lab and return ice";
-    return "Research and build the Ice Observatory";
+    if(s.site===2 && (!s.flags.lunar || !s.flags.sample)) return this.landingGoal();
+    if(s.site===3 && !s.flags.jovian) {
+      if(!this.count("skimmer")) return "Build Cloud Skimmer to sample Jupiter";
+      return "Cloud Skimmer • "+(this.missing({fuel:8}) || "Lower balloon into the cloud tops");
+    }
+    if(s.site===4) {
+      if(!s.flags.europa || !s.flags.ice) return this.landingGoal();
+      if(!s.learned.deep) return this.researchGoal("deep");
+      return "Build Ice Observatory at an end window";
+    }
+    if(!travel) return "Mission Control • Review available flights";
+    const research=this.researchPath(travel.target).find(key=>!s.learned[key]);
+    if(research) return this.researchGoal(research);
+    return travel.reason || "Mission Control • "+travel.title;
   }
 }

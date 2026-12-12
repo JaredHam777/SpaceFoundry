@@ -86,6 +86,23 @@ const assert = require("node:assert/strict");
       build.clear();
       ray.set(v(17,18,0),v(0,1,0));
       if(ray.intersectObject(station,true)[0]?.distance<26) throw Error("Blocked join");
+      // Probe off-center, clear of the socket hub. The back must reach
+      // the actual panel on either wall of a horizontal or vertical tube.
+      for(const [id,x,y,side] of [["console",-2,-.35,-1],["dock",-2,-.35,1],
+                                  ["freight",17,33,-1],["industry",17,33,1]]) {
+        build.select(id);
+        aim(x,y,0,x,y,side*3);
+        const module=build.commit();
+        build.clear();
+        if(!module) throw Error("Could not mount "+id);
+        const origin=module.localToWorld(v(.93,.32,0));
+        const outward=v(0,0,side);
+        ray.set(origin,outward);
+        const panel=ray.intersectObject(station,true)[0];
+        ray.set(origin.clone().addScaledVector(outward,1.3),outward.clone().negate());
+        const back=ray.intersectObject(module,true)[0];
+        if(!panel || !back || panel.distance+back.distance>1.301) throw Error("Floating "+id);
+      }
       return {frames,sockets:station.userData.sockets.length,machines:machines.map(m=>m.userData.tag),
         produced:[resources.hydrogen,resources.oxygen,resources.components].every(n=>n>0)};
     });

@@ -1,4 +1,5 @@
 import { inputGroups, setShare, shares } from "../sim/Allocation.js";
+import { connected } from "../sim/Pipes.js";
 import { icon } from "./Inventory.js";
 import { sites, tech, imports, stockKeys, goods, deposits } from "../sim/Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
@@ -49,6 +50,7 @@ export class MissionControl {
   }
   show(tab="Flight") {
     this.tab=tab==="Landing" && this.c.state.flight?"Surface":tab;
+    if(tab==="Research") this.selected=null;
     this.open=true;
     this.pending=null;
     this.receipt="";
@@ -169,7 +171,20 @@ export class MissionControl {
   known(i) {
     const s=this.c.state;
     if(i===5) return !!s.story?.ring;
-    return i<=Math.max(1,s.site,s.farthest||0) || !!s.learned[[null,null,"descent","transfer","radiation"][i]];
+    return i<=Math.max(1,s.site+1,s.farthest||0) || !!s.learned[[null,null,"descent","transfer","radiation"][i]];
+  }
+  departurePlan() {
+    const c=this.c,s=c.state;
+    const flight=c.missions().find(m=>m.id==="travel");
+    if(!flight || s.job) return "";
+    const checks=c.departureChecks(flight.target,flight.cost);
+    const groups=[...new Set(checks.map(check=>check.type))];
+    const landing=deposits[flight.target] && !c.count("lander");
+    return `<div class="flight-checks">${groups.map(group=>{
+      const rows=checks.filter(check=>check.type===group);
+      return `<div><h3>${group} · ${rows.filter(row=>row.done).length}/${rows.length}</h3>
+        ${rows.map(({done,label})=>`<div class="${done?"ready":"needed"}"><span aria-label="${done?"Ready":"Required"}">${done?"✓":"○"}</span>${label}</div>`).join("")}</div>`;
+    }).join("")}</div>${landing?`<p>After arrival, build a Lander Bay for surface missions. You can depart without it.</p>`:""}`;
   }
   Flight() {
     const c=this.c,s=c.state;
@@ -180,13 +195,18 @@ export class MissionControl {
     <h2>${c.objective()}</h2>
     <p>${num(c.r.fuel)} kg fuel   ·   ${c.count("drive")?"Drive online":"Drive missing"}   ·   ${c.count("thruster")} thruster pods</p>
     ${this.orders("drive")}
+    ${this.departurePlan()}
     ${s.story?`<h3>Transmission log</h3>
       ${voiceRecordingsEnabled?button("voice",s.story.muted?"Enable voices":"Mute voices"):""}
       ${s.story.log.map(id=>button("replay/"+id,"▷ "+chapters[id][0])).join(" ")}`:""}`;
   }
   Landing() {
     if(this.c.state.site===5) return colonyPanel(this.c,this.plan,this.message,button);
-    return deposits[this.c.state.site]?`<h2>Surface expedition</h2><p>Ascent included • ${this.c.capacity()} kg cargo. Deploy a field lab to send data, then return samples to orbit.</p>${this.orders("lander")}`:"<h2>Awaiting a landing site</h2>";
+    if(!deposits[this.c.state.site]) return "<h2>Awaiting a landing site</h2>";
+    const lab=this.c.state.bases[this.c.state.site]===undefined;
+    return `<h2>Surface expedition</h2><p>Ascent included • ${this.c.capacity()} kg cargo. Sector 01 has ${this.c.material(0)}.</p>
+      ${lab?`<p>Take a field lab to transmit data. Make components in an Assembler and buy a processor at the Freight Terminal for ${imports.processor[1]} credits.</p>`:""}
+      ${this.orders("lander")}`;
   }
   Skimming() {
     return this.c.state.site===3?`<h2>Atmospheric sampling</h2><p>Recover 24 kg helium, 12 kg hydrogen and 35 data with a tethered balloon.</p>${this.orders("skimmer")}`:"<h2>Enter Jupiter orbit to deploy</h2>";
@@ -212,10 +232,13 @@ export class MissionControl {
       const a=x*100+50,b=u*100+50,mid=v*100;
       return `<path d="M${a} ${y*100+74} V${mid-9} Q${a} ${mid} ${a+Math.sign(b-a)*9} ${mid} H${b-Math.sign(b-a)*9} Q${b} ${mid} ${b} ${mid+9} V${mid+24}" stroke="${s.learned[p]?"#58d8c3":"#40566a"}"/>`;
     }).join("")).join("");
-    const selected=this.selected??keys.find(k=>c.visibleTech(k)&&!s.learned[k])??"metallurgy";
+    const target=c.missions().find(m=>m.id==="travel")?.target;
+    const next=(s.site===4?["deep"]:c.researchPath(target)).find(k=>!s.learned[k] && c.visibleTech(k));
+    const selected=this.selected??next??keys.find(k=>c.visibleTech(k)&&!s.learned[k])??"metallurgy";
     const [name,price,parents,,ids,desc]=tech[selected];
     const reason=c.researchReason(selected);
-    return `<p>Orbital Survey and field labs send data. Powered research labs turn it into Science. More data speeds up research. Spend Science before the bank fills or add another lab for 50 more capacity.</p>
+    return `${next?`<b>${target?"For "+sites[target]:"For the Ice Observatory"} • Next research · ${tech[next][0]}</b>`:""}
+      <p>Orbital Survey and field labs send data. Powered research labs turn it into Science. More data speeds up research. Spend Science before the bank fills or add another lab for 50 more capacity.</p>
       <div class="science-layout"><div class="branches" style="height:${rows*104}px">
       <svg viewBox="0 0 300 ${rows*100}" preserveAspectRatio="none" fill="none" stroke-width="1.4">${links}</svg>
       ${keys.map(k=>{
@@ -246,7 +269,7 @@ export class MissionControl {
   groups() {
     return inputGroups(this.c.built.flatMap(machine=>{
       const recipe=getBuildable(machine.userData.defId).process;
-      return recipe && !machine.userData.paused?[{machine,recipe}]:[];
+      return recipe && connected(machine) && !machine.userData.paused?[{machine,recipe}]:[];
     }));
   }
   allocation() {
@@ -271,7 +294,7 @@ export class MissionControl {
   }
   Industry() {
     return `<h2>Station inventory · kg</h2>${this.stocks()}${this.c.count("auger")?this.Rig():""}
-    ${this.allocation()}<h3>Production lines</h3><p>Ore feeds separators, smelters and kilns. Pause a line to reserve its inputs. Dismantling returns all construction materials.</p>
+    ${this.allocation()}<h3>Production lines</h3><p>Inspect a machine to route pipes. Wall connections share station stock. Direct pipes bypass storage and stop together when any linked machine stalls.</p>
     ${this.c.built.map(({userData:u},i)=>{
       const d=getBuildable(u.defId),p=d.process;
       return p?`<article>${art(d.id)}<div><b>${d.name} · ${u.tag}</b><small>${goods(p.inputs??{[p.in]:1})} → ${goods(p.outputs??{[p.out]:1})}</small>${u.status} • ${num(u.throughput)} kg/min feed</div>${button("pause/"+i,u.paused?"Resume":"Pause")}</article>`:"";
@@ -279,7 +302,7 @@ export class MissionControl {
   }
   Imports() {
     const c=this.c,k=this.pending;
-    return `<h2>Supply shipments</h2><p>Orders deliver directly to station storage.</p>
+    return `<h2>Supply shipments</h2><p>Orders deliver directly to station storage. Processors are available only through freight.</p>
       <div class="freight">${Object.entries(imports).filter(([id])=>c.discovered(id)).map(([id,[qty,price]])=>button("choose/"+id,
         `<b>${icon(id)}${id}</b><small>${qty} kg • ${price} cr</small>`,false,id===k)).join("")}</div>
       ${k?`<article><div><b>Import ${imports[k][0]} kg ${k}?</b><small>${num(c.r[k])} kg aboard</small></div>${button("cancel","Cancel")}${button("buy/"+k,c.r.money<imports[k][1]?"Insufficient credits":"Confirm • "+imports[k][1]+" cr",c.r.money<imports[k][1])}</article>`:""}`;

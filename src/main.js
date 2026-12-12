@@ -1,4 +1,6 @@
 import { holdDisplay } from "./ui/Inventory.js";
+import { PipeView } from "./world/PipeView.js";
+import { connect, connected, wallConnect } from "./sim/Pipes.js";
 import { chooseGame } from "./ui/StartMenu.js";
 import { Walk } from "./world/Walk.js";
 import { Radio } from "./ui/Radio.js";
@@ -117,6 +119,7 @@ if (["expanded","branches","junction","vertical","machines","shaft"].includes(vi
     camera.updateMatrixWorld();
     build.update();
     if (!build.commit()) throw new Error("Could not attach " + id);
+    wallConnect(build.built.at(-1));
     build.clear();
   }
   if (view === "expanded") {
@@ -294,7 +297,7 @@ function selectItem(id) {
   mouseLook.menuClosed(true);
 }
 
-const buildMenu = new BuildMenu(selectItem, exitBuilding, hotbar, world.campaign);
+const buildMenu = new BuildMenu(selectItem, exitBuilding, hotbar, world.campaign, input);
 const mission=new MissionControl(campaign,renderer,()=>{
   checkpoint();
   sound.play("close");
@@ -307,7 +310,12 @@ function openMission(tab) {
   mission.show(tab);
   mouseLook.menuOpened();
 }
-const machinePanel = new MachinePanel(resources, () => {
+const pipes=new PipeView(scene);
+const machinePanel = new MachinePanel(resources,build.built,(m,key)=>{
+  pipes.start(m,key,build.built);
+  sound.play("select");
+}, () => {
+  checkpoint();
   sound.play("close");
   mouseLook.menuClosed();
 });
@@ -430,6 +438,11 @@ function updateCamera() {
 
 canvas.addEventListener("mousedown", e => {
   if (walk.active || usingCursor() || expedition.travelling) return;
+  if(pipes.active) {
+    if(e.button===2) return pipes.cancel();
+    if(e.button!==0 || document.pointerLockElement!==canvas) return;
+    return placePipe();
+  }
   if (e.button === 1) { e.preventDefault(); return; }
   if (!build.active && !build.editing && !construction.active) return;
   if (e.button === 2) return exitBuilding();
@@ -452,6 +465,14 @@ canvas.addEventListener("mousedown", e => {
   approachStarted = performance.now();
 });
 canvas.addEventListener("contextmenu", e => e.preventDefault());
+function placePipe() {
+  pipes.aim(camera);
+  const {machine,key}=pipes.active;
+  if(!pipes.selected || !connect(machine,key,pipes.selected.target)) return sound.play("blocked");
+  pipes.cancel();
+  sound.play("build");
+  checkpoint();
+}
 addEventListener("keydown", e => {
   if(e.code==="Tab" && !e.altKey && !e.metaKey && !e.ctrlKey && input.action("Tab") && (!usingCursor() || pause.open)) e.preventDefault();
   if (e.repeat || e.metaKey || e.altKey) return;
@@ -481,6 +502,11 @@ addEventListener("keydown", e => {
   if (mission.open) {
     if(escape || action==="mission" || action==="interact") mission.close();
     return;
+  }
+  if(pipes.active) {
+    if(escape) return pipes.cancel();
+    if(action==="interact") return placePipe();
+    if(["build","edit","mission","reset"].includes(action) || /^(Digit|Numpad)/.test(e.code)) pipes.cancel();
   }
   if (escape) {
     if (machinePanel.open) machinePanel.close();
@@ -621,6 +647,7 @@ function frame() {
   for(const m of installed) if(m.userData.defId==="auger") m.userData.enabled=campaign.state.drilling;
   orbit.update(dt);
   resources.update(dt,orbit,installed);
+  pipes.update(installed);
   const guiding=campaign.state.guide;
   campaign.update(dt,resources.throttle);
   if(guiding && !campaign.state.guide) {
@@ -642,7 +669,6 @@ function frame() {
   }
   const bounds = station.userData.bounds;
   const focus = THREE.MathUtils.clamp(player.group.position.x, bounds.min.x+12, bounds.max.x-12);
-  skybox.material.uniforms.strength.value=orbit.solarFactor;
   sun.target.position.set(focus, THREE.MathUtils.clamp(player.group.position.y,bounds.min.y,bounds.max.y), THREE.MathUtils.clamp(player.group.position.z, bounds.min.z, bounds.max.z));
   sun.position.copy(sun.target.position).addScaledVector(orbit.sunDir, 65);
   const flareTime=campaign.updateFlare(dt);
@@ -703,6 +729,7 @@ function frame() {
   player.group.updateMatrixWorld();
   updateCamera();
   construction.pose();
+  pipes.aim(camera);
   expedition.sample(camera,!usingCursor()&&!construction.active&&!build.active&&!build.editing&&input.keys.has(input.map.interact),dt);
   sound.torch(construction.welding || expedition.effects.visible ? 1 : 0);
   if (build.active || build.editing) build.update();
@@ -713,15 +740,16 @@ function frame() {
 
 function updateHud() {
   hud.update(resources, orbit);
-  meter(!player.group.visible && !usingCursor() && !build.active && !construction.active);
+  meter(!player.group.visible && !usingCursor() && !build.active && !build.editing && !construction.active && !pipes.active);
   const missionKey=input.label("mission");
   document.getElementById("hud-science").textContent=campaign.state.science.toFixed(1);
   document.getElementById("hud-processor").textContent=resources.processor;
   const mining=campaign.away && campaign.state.site===1;
   const line=campaign.state.guide && build.built.find(m=>["drill","smelter"].includes(m.userData.defId));
-  const tutorial=construction.active ? "The machine starts automatically once welded" : !line ? ["drill","smelter"].includes(build.currentId) ?
+  const tutorial=construction.active ? "After welding, inspect the machine to connect pipes" : !line ? ["drill","smelter"].includes(build.currentId) ?
     "Aim at a free wall socket • click when green" :
     "["+input.label("build")+"] Production → Ore Separator\nTurn toward a side wall to mount it" :
+    !connected(line)?"["+input.label("interact")+"] Inspect "+line.userData.tag+"\nSelect Connect open ports to wall":
     line.userData.paused?"["+input.label("interact")+"] Inspect the machine and resume production":
     "Starter ore → "+(line.userData.defId==="drill"?"aluminum":"iron")+" • "+Math.floor((campaign.state.produced||0)*100)+"%\n["+input.label("interact")+"] Inspect production and power";
   const hint=performance.now()<missionHint.until?missionHint.dataset.block:docking?"Connecting to station storage…":mining?
@@ -733,19 +761,24 @@ function updateHud() {
   missionHint.style.whiteSpace="pre-line";
   if(missionHint.textContent!==hint+saveError) missionHint.textContent=hint+saveError;
   hotbar.select(repeatBuild ?? build.currentId);
-  const aiming = build.active || build.editing;
+  const aiming = build.active || build.editing || !!pipes.active;
   buildReticle.classList.toggle("hidden", !aiming && !(mining && !usingCursor()));
   buildHint.classList.toggle("hidden", !aiming && !construction.active);
   const overlay = document.getElementById("hud");
   overlay.classList.toggle("editing", !!build.editing);
-  overlay.classList.toggle("placeable", !!(build.active && build.result.valid || construction.active));
+  overlay.classList.toggle("placeable", !!(build.active && build.result.valid || construction.active || pipes.selected));
   if (aiming || construction.active || usingCursor()) {
     hud.prompt(null);
     if (usingCursor()) return;
     const locked = document.pointerLockElement === canvas;
     let hint;
     let progress;
-    if (construction.active) {
+    if(pipes.active) {
+      const {machine,key}=pipes.active;
+      const target=pipes.selected?.target;
+      const label=target==="wall"?"Station storage":target?.userData.tag??"Aim at a diamond above a machine";
+      hint=`<b>${machine.userData.tag} · ${key} · ${label}</b><br>Click or [${input.label("interact")}] Connect · RMB Cancel`;
+    } else if (construction.active) {
       const stage = construction.retracting ? "Retracting" : construction.welding ? "Welding" : "Approaching";
       hint = `<b>${stage} · ${getBuildable(repeatBuild).name}</b> &nbsp; RMB Finish now`;
       progress = construction.progress;
@@ -780,7 +813,7 @@ function updateHud() {
   const near = nearestMachine();
   if (near && !expedition.hit) {
     const def=getBuildable(near.userData.defId);
-    hud.prompt(near,camera,def.process?"Inspect "+def.name:def.id==="dock"?"Plug into Cargo Dock":"Open "+def.name,key);
+    hud.prompt(near,camera,!connected(near)?"Connect pipes · "+def.name:def.process?"Inspect "+def.name:def.id==="dock"?"Plug into Cargo Dock":"Open "+def.name,key);
   }
   else hud.prompt(null);
 }
@@ -806,6 +839,8 @@ if (new URLSearchParams(location.search).has("selftest")) {
   };
   const d = place("drill", sockets.find(s => s.center.x === -6 && s.center.z < 0));
   const s = place("smelter", sockets.find(s => s.center.x === -2 && s.center.z > 0));
+  wallConnect(d);
+  wallConnect(s);
   resources.ore = 40; // give the sim something to refine
 
   build.clear();

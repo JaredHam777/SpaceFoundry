@@ -28,8 +28,21 @@ function display(root,label,tint) {
   root.add(plane);
 }
 
-export function cargoDock() {
+// The socket plate is 1.06 m behind the machine origin. Recess the
+// mounting sleeve into it without moving the console face or docking ring.
+function wallMount() {
   const g=new THREE.Group();
+  box(g,2.62,1.76,.66,ink,0,0,-.78);
+  box(g,2.7,1.84,.1,0x627384,0,0,-.57);
+  for(const side of [-1,1]) {
+    box(g,.1,1.68,.38,0x465362,side*1.3,0,-.8);
+    for(const y of [-.59,.59]) box(g,.14,.13,.31,gold,side*1.3,y,-.78);
+  }
+  return g;
+}
+
+export function cargoDock() {
+  const g=wallMount();
   box(g,2.72,2.28,.68,ink,0,0,-.14);
   for(const side of [-1,1]) {
     box(g,.39,2.25,.65,shell,side*1.16,0,.22);
@@ -48,7 +61,7 @@ export function cargoDock() {
 }
 
 export function terminal(title) {
-  const g=new THREE.Group();
+  const g=wallMount();
   box(g,2.85,1.9,1,shell,0,0,0);
   box(g,2.65,1.24,.1,ink,0,.22,.49);
   box(g,2.6,.18,.62,ink,0,-.58,.62);

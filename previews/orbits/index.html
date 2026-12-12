@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Space Foundry • Orbital views</title>
+<style>
+* {box-sizing:border-box} body{margin:0;background:#07101a;color:#dde7ed;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1320px,93%);margin:3em auto} h1{font-size:clamp(30px,5vw,60px);line-height:1.05;margin:.25em 0}
+p{max-width:80ch;margin:.5em 0 1.2em;color:#c0cfdb}a{color:#89ddf3}small,figcaption{color:#9ce7ff;font:600 12px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
+article{border-top:1px solid #284052;margin-top:2em;padding-top:1.5em}
+h2{font-weight:620;margin:0}section{display:grid;grid-template-columns:1fr 1fr;gap:1em}figure{margin:0}
+.concept{aspect-ratio:9/4;background:url(../../assets/concepts/orbital-views.webp) var(--x) var(--y)/200% 300%;display:block}
+img{display:block;width:100%}figcaption{margin-bottom:.65em} summary{cursor:pointer;color:#93d8ef;margin-top:1em}
+details img{max-width:1120px}footer{margin:3em 0;color:#abc0cd}
+@media(max-width:750px){section{grid-template-columns:1fr}main{margin:1em auto}}
+</style>
+<main>
+<small>Space Foundry &nbsp; / &nbsp; Flight review</small>
+<h1>Orbital views</h1>
+<p>Compare the <a href="../../assets/concepts/orbital-views.webp">concept sheet</a> with frames captured from the live game in Chromium. KIT shows the scale of the flight view. Each capture uses the normal 70° camera with the HTML interface omitted. Select a frame for its full resolution.</p>
+<p>Expand a map check to see a first-person view with the globe rotated so the two edges of its texture meet near the center.</p>
+<div id="review"></div>
+<footer>See the <a href="../../assets/textures/README.md">map sources</a> and <a href="../../tools/review-orbits.cjs">capture script</a>. Earlier visual targets include the <a href="../../assets/concepts/03_station_exterior.png">station exterior</a> and <a href="../../assets/concepts/09_expedition.png">expedition sheet</a>.</footer>
+</main>
+<script>
+const views=[
+ ["Luna",1,"The lunar seas and impact rays now break up the crater fields. The game shows more of the globe and softer crater shadows than the close-up reference. The old vertical cut is gone in the map check."],
+ ["Earth",0,"The thin blue limb and layered clouds match the exterior concept. This orbit crosses a continent. Cloud cover is denser and the foreground is softer than the tropical coast in the reference."],
+ ["Jupiter",2,"The warm bands and Red Spot are visible from orbit. The game shows a wider section of the globe and softer cloud filaments than the concept."],
+ ["Europa",3,"The fine rust-colored fractures cross blue ice. The source mosaic varies in sharpness across the surface, especially toward the poles."],
+ ["Lumen",4,"The green land and turquoise shelves read clearly beneath the clouds. The coast is flatter and more stylized than the mountain islands in the concept."],
+ ["Sun",5,"The white core, warm halo and diffraction rays are visible in flight. The disc is much smaller than the concept close-up, so the surface detail shown there would not resolve at this distance."]
+];
+for(const [name,i,note] of views) {
+  const key=name.toLowerCase();
+  document.querySelector("#review").insertAdjacentHTML("beforeend",`
+    <article><h2>${name}</h2><p>${note}</p>
+      <section>
+        <figure><figcaption>Concept</figcaption><a href="../../assets/concepts/orbital-views.webp" aria-label="${name} in the orbital concept sheet" class="concept" style="--x:${i%2*100}%;--y:${Math.floor(i/2)*50}%"></a></figure>
+        <figure><figcaption>Game capture</figcaption><a href="${key}.webp"><img src="${key}.webp" alt="KIT in flight facing ${name}"></a></figure>
+      </section>
+      ${i===5?"":`<details><summary>Check the map join on ${name}</summary><a href="${key}-meridian.webp"><img loading="lazy" src="${key}-meridian.webp" alt="First-person view across the ${name} texture boundary"></a></details>`}
+    </article>`);
+}
+</script>
+</html>

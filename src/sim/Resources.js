@@ -1,4 +1,5 @@
 import { allocate } from "./Allocation.js";
+import { balancePipes, connected, inputs, outputs } from "./Pipes.js";
 import { stockKeys } from "./Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
 
@@ -41,14 +42,16 @@ export class Resources {
       if (!def) continue;
       if (def.power?.generate) peak += def.power.generate;
       if (def.id==='auger' && !m.userData.enabled) continue;
-      if(m.userData.paused) continue;
+      if(m.userData.paused || !connected(m)) continue;
       if(def.process) lines.push({machine:m,recipe:def.process,draw:def.power.draw});
       else machineDraw+=def.power?.draw||0;
     }
     const unlimited=this.options?.unlimited;
-    const limits=unlimited?null:allocate(lines,this,this.reserve,dt);
+    const limits=balancePipes(lines,unlimited
+      ?new Map(lines.map(({machine,recipe})=>[machine,recipe.rate*dt]))
+      :allocate(lines,this,this.reserve,dt));
     for(const {machine,recipe,draw} of lines)
-      machineDraw+=draw*(unlimited?1:limits.get(machine)/Math.max(.000001,recipe.rate*dt));
+      machineDraw+=draw*limits.get(machine)/Math.max(.000001,recipe.rate*dt);
 
     this.solarNow = peak * orbit.solarFactor;
 
@@ -62,6 +65,10 @@ export class Resources {
         Object.assign(m.userData,{actualDraw:0,status:"PAUSED",throughput:0});
         continue;
       }
+      if(!connected(m)) {
+        Object.assign(m.userData,{actualDraw:0,status:"CONNECT PIPES",throughput:0});
+        continue;
+      }
       if (!def?.process) {
         m.userData.actualDraw=(def?.power?.draw||0)*this.throttle;
         this.drawNow+=m.userData.actualDraw;
@@ -69,14 +76,17 @@ export class Resources {
       }
       const recipe = def.process;
       const requested = recipe.rate * dt;
-      const mass=(unlimited?requested:limits.get(m))*this.throttle;
-      const inputs = recipe.inputs ?? { [recipe.in]:1 };
-      const outputs = recipe.outputs ?? { [recipe.out]:1 };
-
-      if(!this.options?.unlimited) for (const [key,fraction] of Object.entries(inputs)) this._stock(key,-mass*fraction);
-      for (const [key,fraction] of Object.entries(outputs)) this._stock(key,mass*fraction);
+      const mass=limits.get(m)*this.throttle;
+      const storage=key=>!m.ports || m.ports[key].link==="wall";
+      if(!unlimited) for (const [key,fraction] of Object.entries(inputs(recipe))) {
+        if(storage(key)) this._stock(key,-mass*fraction);
+      }
+      for (const [key,fraction] of Object.entries(outputs(recipe))) {
+        if(storage(key)) this._stock(key,mass*fraction);
+      }
       m.userData.actualDraw = requested ? def.power.draw * mass/requested : 0;
-      m.userData.status = !this.throttle ? "NO POWER" : mass > 0 ? "RUNNING" : "AWAITING INPUT";
+      const piped=Object.values(m.ports??{}).some(p=>p.link!=="wall");
+      m.userData.status = !this.throttle ? "NO POWER" : mass > 0 ? "RUNNING" : piped?"LINE BLOCKED":"AWAITING INPUT";
       m.userData.throughput = dt ? mass*60/dt : 0;
       this.drawNow += m.userData.actualDraw;
     }
