@@ -17,10 +17,8 @@ export class HUD {
       aluminum: document.getElementById("hud-aluminum"),
       iron: document.getElementById("hud-iron"),
       steel: document.getElementById("hud-steel"),
-      context: document.getElementById("hud-context"),
       prompt: document.getElementById("hud-prompt"),
     };
-    this._lastCtx = null;
     this._lastPrompt = null;
   }
 
@@ -46,28 +44,22 @@ export class HUD {
     e.steel.textContent = fmtMass(res.steel);
   }
 
-  /** Context panel: what the AI can do right now. */
-  setContext(text) {
-    if (text === this._lastCtx) return;
-    this._lastCtx = text;
-    if (!text) {
-      this.el.context.classList.add("hidden");
-    } else {
-      this.el.context.textContent = text;
-      this.el.context.classList.remove("hidden");
+  // Project the selected machine or hatch into CSS pixels after camera updates.
+  prompt(target, camera, text, key) {
+    const el = this.el.prompt;
+    if (!target) return el.classList.add("hidden");
+    this.point ??= target.position.clone();
+    const p = target.getWorldPosition(this.point).project(camera);
+    if (Math.abs(p.x)>1 || Math.abs(p.y)>1 || Math.abs(p.z)>1)
+      return el.classList.add("hidden");
+    el.classList.remove("hidden");
+    if (this._lastPrompt !== key+text) {
+      this._lastPrompt = key+text;
+      el.firstElementChild.textContent = key;
+      el.lastElementChild.textContent = text;
     }
-  }
-
-  /** Center-screen interaction prompt. */
-  setPrompt(text) {
-    if (text === this._lastPrompt) return;
-    this._lastPrompt = text;
-    if (!text) {
-      this.el.prompt.classList.add("hidden");
-    } else {
-      this.el.prompt.textContent = text;
-      this.el.prompt.classList.remove("hidden");
-    }
+    el.style.left = "clamp(105px, " + ((1+p.x)*50) + "%, calc(100% - 105px))";
+    el.style.top = "max(52px, " + ((1-p.y)*50) + "%)";
   }
 }
 

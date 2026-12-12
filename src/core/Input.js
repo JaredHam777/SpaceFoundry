@@ -1,37 +1,52 @@
-/** Keyboard state, normalized to a simple input intent. */
+export const bindings = {
+  forward:["Forward","KeyW"], back:["Reverse","KeyS"], left:["Strafe left","KeyA"], right:["Strafe right","KeyD"],
+  up:["Ascend","Space"], down:["Descend","ControlLeft"], lookUp:["Look up","ArrowUp"], lookDown:["Look down","ArrowDown"],
+  turnLeft:["Turn left","ArrowLeft"], turnRight:["Turn right","ArrowRight"],
+  view:["Change view","KeyV"], reset:["Reset core","KeyR"],
+  build:["Build menu","KeyQ"], edit:["Edit mode","KeyF"], interact:["Interact","KeyE"],
+  music:["Music","KeyM"], effects:["Effects","KeyN"], pause:["Pause","KeyP"],
+};
+
+const keyName = code => code.replace(/^Key|^Arrow/,"").replace("Control","Ctrl ").replace("Shift","Shift ");
+const allowed = /^(Key[A-Z]|Space|Control(Left|Right)|Shift(Left|Right)|Arrow(Left|Right|Up|Down))$/;
+const storageKey = "foundry.controls.v1";
+
 export class Input {
   constructor() {
     this.keys = new Set();
-    this.pressed = new Set(); // keys pressed this frame
-
-    addEventListener("keydown", (e) => {
-      if (!this.keys.has(e.code)) this.pressed.add(e.code);
-      this.keys.add(e.code);
-      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
-        e.preventDefault();
-      }
-    });
-    addEventListener("keyup", (e) => this.keys.delete(e.code));
+    this.defaults();
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      const codes = Object.keys(bindings).map(action => saved?.[action]);
+      if (codes.every(code => allowed.test(code)) && new Set(codes).size === codes.length) this.map = saved;
+    } catch { /* Local storage is optional. */ }
+    addEventListener("keyup", e => this.keys.delete(e.code));
     addEventListener("blur", () => this.keys.clear());
   }
 
-  down(code) { return this.keys.has(code); }
+  defaults() {
+    this.map = Object.fromEntries(Object.entries(bindings).map(([action,[,code]])=>[action,code]));
+  }
 
-  /** True only on the frame a key was first pressed. */
-  justPressed(code) { return this.pressed.has(code); }
+  save() {
+    try { localStorage.setItem(storageKey,JSON.stringify(this.map)); } catch {}
+  }
 
-  endFrame() { this.pressed.clear(); }
+  action(code) { return Object.keys(bindings).find(name => this.map[name] === code); }
+  label(name) { return keyName(this.map[name]); }
+
+  assign(action, code) {
+    if (!allowed.test(code)) return false;
+    const other = this.action(code);
+    if (other) this.map[other] = this.map[action];
+    this.map[action] = code;
+    this.save();
+    return true;
+  }
 
   get intent() {
-    const k = this.keys;
-    return {
-      forward: (k.has("KeyW") ? 1 : 0) - (k.has("KeyS") ? 1 : 0),
-      strafe: (k.has("KeyD") ? 1 : 0) - (k.has("KeyA") ? 1 : 0),
-      up: (k.has("Space") ? 1 : 0) - (k.has("ControlLeft") ? 1 : 0),
-      roll: (k.has("KeyE") ? 1 : 0) - (k.has("KeyQ") ? 1 : 0),
-      pitch: (k.has("ArrowUp") ? 1 : 0) - (k.has("ArrowDown") ? 1 : 0),
-      yaw: (k.has("ArrowLeft") ? 1 : 0) - (k.has("ArrowRight") ? 1 : 0),
-    };
+    const axis = (a,b) => Number(this.keys.has(this.map[a])) - Number(this.keys.has(this.map[b]));
+    return {forward:axis("forward","back"), strafe:axis("right","left"), up:axis("up","down"),
+      pitch:axis("lookUp","lookDown"), yaw:axis("turnLeft","turnRight")};
   }
 }
-

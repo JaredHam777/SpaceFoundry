@@ -13,7 +13,7 @@
   <div id="hud">
     <div id="hud-top-left" class="panel">
       <div class="hud-title">ORBITAL FOUNDRY</div>
-      <div class="hud-sub">AI CORE // BOOT STATE: MINIMAL</div>
+      <div class="hud-sub"><kbd data-bind="build"></kbd> Build &nbsp; <kbd data-bind="edit"></kbd> Edit &nbsp; <kbd data-bind="pause"></kbd> Pause</div>
     </div>
 
     <div id="hud-top-right" class="panel">
@@ -37,33 +37,92 @@
       <div class="row"><span class="k">STEEL</span><span class="v" id="hud-steel">0 kg</span></div>
     </div>
 
-    <div id="hud-context" class="panel hidden"></div>
-    <div id="hud-prompt" class="hidden"></div>
+    <div id="hud-prompt" class="hidden"><kbd></kbd><span></span></div>
 
-    <div id="hud-help" class="panel">
-      <span><b>V</b> toggle first / third person</span>
-      <span><b>WASD</b> thrust</span>
-      <span><b>Space/Ctrl</b> up / down</span>
-      <span><b>Q/E</b> roll</span>
-      <span><b>R</b> reset core</span>
+    <div id="flight-start" class="panel hidden">
+      <button id="play-fullscreen" type="button">Play fullscreen</button>
+      <button id="play-windowed" type="button">Windowed</button>
     </div>
 
-    <!-- Build menu -->
-    <div id="build-menu" class="hidden">
-      <div id="build-menu-tabs"></div>
-      <div id="build-menu-grid"></div>
-      <div id="build-menu-info"></div>
+    <div id="hotbar" aria-label="Build shortcuts"></div>
+    <div id="pause" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <section class="catalog-shell">
+        <header class="catalog-header"><h1 id="pause-title">Paused</h1>
+          <span>Orbital Foundry</span><button id="resume">Resume</button>
+        </header>
+        <section class="pause-body">
+          <h2>Keyboard controls</h2>
+          <p id="binding-hint"></p>
+          <div id="bindings"></div>
+          <h2>Building and flight</h2>
+          <div class="reference">
+            <div><kbd>1 – 0</kbd> Select slot or assign highlighted item</div>
+            <div><kbd>LMB</kbd> Place · Click in edit mode to remove</div>
+            <div><kbd>RMB</kbd> Cancel placement or exit edit mode</div>
+            <div><kbd>Mouse</kbd> Look or orbit</div>
+            <div><kbd>Wheel</kbd> Zoom in orbit view or rotate preview</div>
+            <div><kbd>Esc</kbd> Close menu or pause flight</div>
+          </div>
+        </section>
+        <footer class="catalog-footer">
+          <button id="restore">Restore default keys</button>
+          <div>Music <b id="music-state">on</b> · Effects <b id="effects-state">on</b></div>
+        </footer>
+      </section>
     </div>
 
+    <div id="build-menu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="catalog-heading">
+      <section class="catalog-shell">
+        <header class="catalog-header">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M2 9 16 2l14 7v14l-14 7-14-7ZM2 9l14 7 14-7M16 16v14M9 5.5l14 7V20"/>
+          </svg>
+          <h1 id="catalog-heading">Build menu</h1>
+          <span>Orbital Foundry</span>
+          <button id="catalog-close" aria-label="Close build menu">&times;</button>
+        </header>
+        <div class="catalog-body">
+          <nav id="build-menu-tabs" aria-label="Build categories"></nav>
+          <section class="catalog-items">
+            <div class="catalog-title"><h2 id="catalog-category"></h2><span id="catalog-count"></span></div>
+            <div id="build-menu-grid"></div>
+          </section>
+          <aside id="build-menu-info"></aside>
+        </div>
+        <footer class="catalog-footer">
+          <span><kbd>LMB</kbd> Select</span><span><kbd data-bind="build"></kbd> Close</span>
+          <div id="slot-feedback" aria-live="polite">Press 1–0 to assign the highlighted item</div>
+        </footer>
+      </section>
+    </div>
+    <div id="build-reticle" class="hidden" aria-hidden="true"></div>
     <div id="build-hint" class="panel hidden"></div>
 
     <!-- Machine interaction panel -->
-    <div id="machine-panel" class="hidden">
-      <div id="machine-panel-head">
-        <div id="machine-panel-title">MACHINE</div>
-        <button id="machine-panel-close">X</button>
-      </div>
-      <div id="machine-panel-body"></div>
+    <div id="machine-panel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="machine-panel-title">
+      <section class="catalog-shell">
+        <header class="catalog-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M3 21V10l6 4v-4l6 4V5h4l2 16z M7 18h1m3 0h1m3 0h1"/>
+          </svg>
+          <h1 id="machine-panel-title"></h1>
+          <span id="machine-tag"></span>
+          <button id="machine-panel-close" aria-label="Close inspection">&times;</button>
+        </header>
+        <div id="machine-panel-body">
+          <aside><img id="machine-image" alt=""><strong id="machine-status"></strong></aside>
+          <section>
+            <h2>Station inventory</h2>
+            <div id="machine-flows"></div>
+            <h2>Performance</h2>
+            <div id="machine-meters"></div>
+          </section>
+        </div>
+        <footer class="catalog-footer">
+          <span><kbd data-bind="interact"></kbd> Close</span><span>All machines share station stock</span>
+          <span>Live telemetry</span>
+        </footer>
+      </section>
     </div>
   </div>
 

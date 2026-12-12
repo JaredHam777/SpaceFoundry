@@ -3,7 +3,22 @@
 Working title. A space station builder where the player *is* the onboard AI, growing from a
 bare floating drone into the intelligence running a whole orbital industry.
 
-Status: draft v0.2, core mechanics locking in.
+Current prototype decisions (v0.8) supersede the earlier proposals below.
+See the [implementation backlog](BACKLOG.md) for dependencies, controls and tests.
+
+- The station is in zero gravity. Hatches are the normal way to leave and return.
+- Machines automatically draw from and contribute to a single station inventory.
+  No manual connections are required. Visible service lines are decorative.
+- The enclosed ore separator and smelter compete for ore and yield aluminum
+  and iron respectively. Inspection shows live stock and rate for each material.
+- Solar arrays require EVA. Machines require an interior position. Structures can be built from either side.
+- A centrifugal module remains a possible late-game addition.
+- A ten-slot hotbar selects buildables. The catalog assigns slots and the pause
+  menu configures keyboard controls. Nearby prompts follow the selected object.
+- Construction uses a one-second approach, an articulated arm with a retractable laser and a moving weld edge. The core
+  can work from a safe distance if the approach is blocked.
+- Edit mode removes player-built hardware while protecting occupied modules,
+  connected branches and access to the last airlock during EVA.
 Repo: C:\Users\jgh19\Documents\ChatGPT\Space Station
 Engine: three.js (browser). Art path: concept images -> Blender -> shaders/textures.
 
@@ -49,8 +64,8 @@ a fist that can touch a rock and bring something back.
    inhabit. Upgrades change how the world feels to perceive and control.
 2. Real-ish numbers that stay legible. Watts and joules are the spine of the sim, but the UI
    always shows "this drill wants 40 kW and your battery covers 3 minutes of it."
-3. Tubes and walls. Production is physical. Machines mount to walls, goods move through colored
-   pipe networks, and layouts are part of the puzzle.
+3. Tubes and walls. Machines mount to walls and share station stock. Layouts must leave
+   enough room for the core to travel.
 4. Orbit is a resource, not a backdrop. Day/night, sunlight angle, and the trip down and back are
    lever points. 20 minutes per orbit sets the rhythm.
 5. Everything is improvised and iterable. We build systems we can retune without a rewrite.
@@ -62,7 +77,7 @@ Sense -> Decide -> Build -> Automate -> Ship -> Expand.
 - **Sense.** Read the dashboard. Power, water, fuel, stock, and what Earth is buying.
 - **Decide.** What the station is short on, and what is worth selling this cycle.
 - **Build / Mine.** Build modules, mount machines, or dispatch a ship to a rock.
-- **Automate.** Route tubes so the low-level work runs itself.
+- **Automate.** Power machines to process available stock automatically.
 - **Ship.** Sell refined goods to Earth, buy modules and parts you cannot yet make.
 - **Expand.** Reinvest into the next capability, which unlocks the next rock and recipe.
 
@@ -84,7 +99,7 @@ dying outright.
 
 - **Water.** Coolant and chemistry feedstock (electrolysis splits it into hydrogen and oxygen).
 - **Oxygen.** Chemistry only, as an oxidizer for fuel. Not a life-support resource.
-- **Fuel.** Typed by engine family (see 6). A tank holds one fuel type, pipes move it.
+- **Fuel.** Typed by engine family (see 6). Fuel is shared across the station.
 - **Money.** Earned by selling to Earth, spent importing modules and parts.
 
 ### 4.3 Materials and progression (proposed ladder)
@@ -108,10 +123,9 @@ Your core body floats inside. Everything else is bolted on.
 
 - **Modules** are hull units snapped to the tube or to each other (habitat, power, storage,
   refinery, cargo/import, comms, greenhouse).
-- **Machines** mount to module interior or exterior walls and convert goods (drill, smelter,
+- **Machines** mount to interior walls and convert goods (separator, smelter,
   electrolyzer, assembler).
-- **Networks** carry goods between machines. Colored tubes for solids, fluids, and gas, plus
-  separate power cabling.
+- **Shared inventory** connects machines on placement. Power uses one station bus.
 - **Import/export** runs through a cargo module that talks to Earth. Surface to orbit brings
   modules and parts up. Orbit to surface sends finished goods down for money.
 
@@ -151,7 +165,7 @@ Context-sensitive and diegetic where possible, framed as the AI's own readout.
   and the cost plus power draw of what is about to be placed.
 - **Interact state.** When the core is near something actionable, a prompt appears for what the
   action is and its hotkey.
-- **Resource line selected.** Flow rate, contents, and where it goes.
+- **Machine selected.** Input and output rates, power demand and shared stock.
 - **Orbit state.** Time to next sunrise or sunset, and current solar yield.
 
 ## 9. Open questions (status)
@@ -160,7 +174,7 @@ Round 2 questions, now answered (see section 13 for the locked detail):
 
 1. **Progression spine.** Recommended default: infrastructure-first. Building and powering a thing
    is what unlocks capability, money buys blueprints and imported parts. Still to confirm.
-2. **Placement and layout.** Settled. Grid-snapped everywhere, tubes included, Satisfactory as the
+2. **Placement and layout.** Settled. Grid-snapped everywhere, Satisfactory as the
    visual guide. See section 12.
 3. **Interfaces.** Settled. One panel per machine, opened on interact. See section 13.
 4. **Asteroid richness.** Settled. One rock for now.
@@ -181,7 +195,7 @@ Round 2 questions, now answered (see section 13 for the locked detail):
    shader and a 20-minute orbit.
 2. Resource sim. Power, energy, water, fuel ticking against the orbit. A HUD that reads like a
    real console.
-3. Build system. Snap modules to the tube, mount one machine (a drill), one tube network, with
+3. Build system. Snap modules to the tube, mount a machine, and preview placement with
    placement ghosts and context prompts.
 4. First asteroid run. Dispatch a ship, watch a transfer arc, mine, return, refine, sell.
 5. Art pass. Concept images, Blender hero models, textures and shaders, skybox.
@@ -189,15 +203,15 @@ Round 2 questions, now answered (see section 13 for the locked detail):
 
 ## 12. Placement and layout (Satisfactory-modeled, locked v0.3)
 
-Placement is grid-snapped for everything, tubes included. Satisfactory is the explicit
+Placement is grid-snapped. Satisfactory is the explicit
 reference for the look and feel of every placement interaction. The vocabulary below is what
 we build against.
 
 ### 12.1 Core vocabulary
 
-- **Buildable.** Anything placeable: a module, a machine, a tube, a power cable.
-- **Hologram.** A translucent ghost of the buildable, shown at the cursor's snapped location
-  before it exists. This is the signature Satisfactory look.
+- **Buildable.** Any placeable module or machine.
+- **Hologram.** A translucent preview snaps to the compatible mount aimed at with the center
+  reticle. Left-click places it and right-click cancels placement.
 - **Hologram color.** Blue is a valid placement. Red is a hard conflict (it overlaps something
   that cannot be overlapped). Yellow is a soft conflict (it overlaps something non-blocking,
   which is allowed but flagged). Colors are player-customizable in settings.
@@ -208,11 +222,11 @@ we build against.
   input-to-output alignment.
 - **Rotation.** Scroll wheel rotates in 45 degree steps by default, 90 degrees when snapped to
   the grid. Hold the fine modifier for 10 degree steps.
-- **Quick switch.** Cycles between variants of the current buildable (tube marks, module sizes).
+- **Quick switch.** Cycles between variants of the current buildable (module sizes).
 - **Zoop.** Drag to lay several in a line, up to a cap, one dimension at a time. Structural
-  buildables only (hull panels, tubes, walls), never machines.
+  buildables only (hull panels, walls), never machines.
 - **Multi-click buildables.** Some things take two clicks. The first confirms the start point,
-  the second confirms the end or the height. Tubes, cables, and poles work this way.
+  the second confirms the end or the height.
 - **Nudge mode.** Locks the hologram in place so it can be inspected and moved in fixed steps
   without re-aiming.
 - **Dismantle.** Aim at something built and remove it. Returns 100 percent of the materials. A
@@ -222,16 +236,17 @@ we build against.
 
 - **Modules** snap to anchor rings on the station hull. The seed tube has end anchors (to extend
   along the axis) and circumferential side anchors (to bolt on radial modules).
-- **Machines** snap to wall sockets inside or outside a module.
-- **Tubes and cables** are multi-click routes on the grid, click a source port then a
-  destination port, with grid-snapped supports along the run.
+- **Machines** snap to wall sockets inside a module.
+- **Production** connects to station inventory immediately on placement.
 - **Power** has no physical network. Everything placed is assumed wired to the station bus, so
   power is a single station-wide pool. See section 13.
 
 ### 12.3 The build menu
 
-Opened with a key, organized into category tabs (Structure, Power, Production, Logistics,
-Cargo). Buildables can be bound to a hotbar. A quick search filters by name.
+Q opens the centered build menu and releases the mouse. Choose Structure, Power or Production
+and hover over a model preview to see placement requirements, power and cost. Choosing an item
+returns the mouse to camera control. Press Q during placement to change items.
+Hotbar bindings and search are planned.
 
 ### 12.4 What "every visual detail" means for us
 
@@ -258,9 +273,9 @@ Cargo). Buildables can be bound to a hotbar. A quick search filters by name.
 
 ### 13.1 Resulting core loop (concrete)
 
-1. Build an Ore Drill and a Smelter, both drawing from the station power pool.
+1. Build an Ore Separator and a Smelter, both drawing from the station power pool.
 2. Dispatch the ship to the asteroid. It flies out, mines a hold of ore, flies back, unloads.
-3. The drill and smelter refine ore into iron or aluminum while power allows.
+3. The separator and smelter refine ore into iron or aluminum while power allows.
 4. Sell refined goods to Earth for credits.
 5. Spend credits on imported modules and parts to unlock the next capability.
 
@@ -270,8 +285,7 @@ Cargo). Buildables can be bound to a hotbar. A quick search filters by name.
   built and powered), and credits also gate it (some capabilities and recipes are bought). Both
   matter. The station is still the main tech tree, but money is a real second key.
 - **Machinery is inside the hull.** Machines mount to the interior walls of modules, not the outer
-  hull. Production happens in pressurized interior space, and tubes run along the interior walls
-  between machines. This supersedes the earlier "interior or exterior" wording.
+  hull. Production happens in pressurized interior space. This supersedes the earlier "interior or exterior" wording.
 - **Concept-image target set.** Interior station hero (wall-mounted machines, colored tubes, Earth
   through the glass end), the AI core body in start and upgraded states, the station exterior in
   low Earth orbit, the asteroid with the mining ship, the transfer-arc moment, and a HUD plus
@@ -279,5 +293,22 @@ Cargo). Buildables can be bound to a hotbar. A quick search filters by name.
 - **Economy.** Deferred, placeholder numbers only. But given the mix above, credits must be a real
   lever: some recipes and modules are bought, not just built.
 
+## Decks and vertical expansion (prototype)
 
+The core flies freely along all three axes. Space and Ctrl provide upward and
+downward thrust relative to the station. The camera retains a stable horizon.
 
+Use Hull Segment for every direction. Aim at a junction floor or ceiling
+plate to start a vertical run. Each eight-metre segment has four upright
+machine sockets on two opposite walls. The five-metre junction opening stays clear for flight. Connected bays stay open, with a window at the free end.
+
+Stack as many segments as clearance permits. Select Four-Way Junction at
+the open end when you want a horizontal landing. One vertical segment
+between two junctions gives 18 metres of deck spacing. Each additional
+segment increases that spacing by eight metres.
+
+The wall appliances use provisional recipes. Electrolysis separates water into
+hydrogen and oxygen. The alloy furnace consumes iron and carbon, the kiln makes
+glass from ore, and the assembler combines glass and steel into components.
+The machine and vertical previews supply starter stock for testing. Carbon
+sourcing, product uses and economic balance remain open.

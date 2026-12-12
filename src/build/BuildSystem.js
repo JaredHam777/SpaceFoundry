@@ -1,16 +1,21 @@
+import { PlacementCutaway } from "./PlacementCutaway.js";
+import { extent, moduleHalfSize } from "../world/Station.js";
+import { radius as coreRadius } from "../world/Collision.js";
+import { finishHardware } from "../world/Finishes.js";
 import * as THREE from "three";
 import { getBuildable } from "./Buildables.js";
 
+const RETICLE = new THREE.Vector2(0, 0);
 const VALID = new THREE.Color(0x4fa8ff);
 const INVALID = new THREE.Color(0xff4d4d);
-const SOFT = new THREE.Color(0xffcf4d);
+const REMOVE = new THREE.Color(0xff4918);
 const SNAP = new THREE.Color(0x66ff9c);
 
 /**
  * Grid-snapped placement system, modeled on Satisfactory.
  *
  * Flow: enter build mode with a buildable selected, a hologram follows the snapped
- * cursor, colours communicate validity, left click commits (two clicks for tubes).
+ * reticle, colours communicate validity, left click commits.
  */
 export class BuildSystem {
   /**
@@ -22,7 +27,7 @@ export class BuildSystem {
     this.scene = scene;
     this.camera = camera;
     this.renderer = renderer;
-    this.world = world; // { station, sockets }
+    this.world = world; // { station, sockets, player }
 
     this.grid = 1; // 1 metre cells
     this.active = false;
@@ -34,60 +39,131 @@ export class BuildSystem {
     scene.add(this.holoGroup);
 
     this.built = [];
+    this.nextTag = 1;
+    this.editing = false;
+    this.editTarget = null;
+    this.editReason = "";
+    this.highlight = new Map();
     this.raycaster = new THREE.Raycaster();
-    this.pointer = new THREE.Vector2(0, 0);
 
     this.snapMarkers = new THREE.Group();
     this.snapMarkers.name = "SnapMarkers";
     scene.add(this.snapMarkers);
 
-    this.guidelines = new THREE.Group();
-    this.guidelines.name = "Guidelines";
-    scene.add(this.guidelines);
+    this.cutaway = new PlacementCutaway();
 
-    // Two-click state for tubes/cables.
-    this.pendingStart = null;
-    this.pendingPreview = null;
+    this.result = { valid: false, state: "none", reason: "" };
 
-    this.result = { valid: true, state: "none", text: "" };
+    this.markerGeometry = new THREE.SphereGeometry(.18,16,12);
+    this.markerMaterial = new THREE.MeshBasicMaterial({color: SNAP, transparent: true, opacity: .75});
+    this.snapMarkers.visible = false;
 
-    this._buildSnapMarkers();
-
-    addEventListener("pointermove", (e) => {
-      this.pointer.x = (e.clientX / innerWidth) * 2 - 1;
-      this.pointer.y = -(e.clientY / innerHeight) * 2 + 1;
-    });
   }
 
   _buildSnapMarkers() {
-    for (const s of this.world.sockets || []) {
-      const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.18, 10, 8),
-        new THREE.MeshBasicMaterial({ color: SNAP, transparent: true, opacity: 0.5 })
-      );
-      m.position.copy(s.position || s);
-      this.snapMarkers.add(m);
+    this.snapMarkers.clear();
+    this.snapMarkers.visible = true;
+    const solar = this.currentId === "solar_panel";
+    this.markerMaterial.depthWrite = false;
+    const machine = getBuildable(this.currentId).kind === "machine";
+    for (const anchor of this.world.station.anchors(this.currentId)) {
+      if (machine && this.built.some(b => b.position.equals(anchor.center))) continue;
+      const marker = new THREE.Mesh(this.markerGeometry,this.markerMaterial);
+      marker.position.copy(anchor.target ?? anchor.position);
+      // Raise the exterior marker just above the jacket. The hull occludes
+      // mounts on the opposite side, so only visible mounts invite placement.
+      if (solar) marker.position.lerp(anchor.center,.08);
+      this.snapMarkers.add(marker);
     }
   }
 
   /** Called when the player picks a buildable in the menu. */
   select(id) {
+    this.clear();
     this.currentId = id;
     this.active = true;
     this.rotationSteps = 0;
+    this._buildSnapMarkers();
     this._makeHologram();
     return getBuildable(id);
   }
 
   clear() {
+    Object.assign(this.result,{valid:false, state:"none", reason:""});
+    this.editing = false;
+    this._highlight(null,"");
+    this.snapMarkers.clear();
+    this.snapMarkers.visible = false;
     this.active = false;
     this.currentId = null;
     this._disposeHologram();
-    this.pendingStart = null;
-    if (this.pendingPreview) {
-      this.pendingPreview.visible = false;
+    this.cutaway.dispose();
+  }
+
+  setEditing(enabled) {
+    this.clear();
+    this.editing = enabled;
+  }
+
+  // Models share materials between bays. Only the selected instance changes.
+  _highlight(target,reason) {
+    if (this.editTarget === target && this.editReason === reason) return;
+    for (const [mesh,original] of this.highlight) {
+      mesh.material.dispose();
+      mesh.material = original;
     }
-    this._clearGuidelines();
+    this.highlight.clear();
+    this.editTarget = target;
+    this.editReason = reason;
+    if (!target) return;
+    const color = reason ? INVALID : REMOVE;
+    const tint = mesh => {
+      if (!mesh.isMesh || mesh.material.userData.constructing) return;
+      this.highlight.set(mesh,mesh.material);
+      mesh.material = mesh.material.clone();
+      mesh.material.color.lerp(color,.78);
+      mesh.material.emissive?.copy(color).multiplyScalar(.55);
+    };
+    target.traverse(tint);
+    const station = this.world.station;
+    for (const port of [...station.ends,...station.verticalEnds]) {
+      if (port.section === target) port.frame.traverse(tint);
+    }
+  }
+
+  _updateEdit() {
+    const {station,player} = this.world;
+    this.raycaster.setFromCamera(RETICLE,this.camera);
+    const targets = [station,...this.built.filter(m => m.parent !== station)];
+    const hit = this.raycaster.intersectObjects(targets,true)[0];
+    let root = hit?.object;
+    while (root && root.parent !== station && root.parent !== this.scene) root = root.parent;
+    // An end window belongs to its bay. Aiming at a fitted array's hub
+    // from inside the bay opens a cutaway for dismantling.
+    const mount = hit && station.mounts.find(m => m.owner === root && m.array?.userData.defId &&
+      this.raycaster.ray.distanceToPoint(m.position) < .85 && hit.point.distanceTo(m.position) < 1.6);
+    const candidate = mount?.array ?? root?.section ?? root;
+    const target = this.built.includes(candidate) ? candidate : null;
+    const reason = target?.parent === station ?
+      station.removalReason(target,player.group.position,this.built) : "";
+    // Restore any old tint before fading the next target's foreground.
+    if (target !== this.editTarget) this._highlight(null,"");
+    this.cutaway.update(mount,this.camera,station,this.built);
+    this._highlight(target,reason);
+  }
+
+  dismantle() {
+    const target = this.editTarget;
+    if (!this.editing || !target || this.editReason) return null;
+    // Recheck the reticle and core clearance at the moment of removal.
+    this._updateEdit();
+    if (target !== this.editTarget || this.editReason) return null;
+    this._highlight(null,"");
+    this.cutaway.clear();
+    if (target.parent === this.world.station) this.world.station.detach(target);
+    else this.scene.remove(target);
+    this.built.splice(this.built.indexOf(target),1);
+    return target;
   }
 
   _disposeHologram() {
@@ -95,19 +171,24 @@ export class BuildSystem {
     this.holoGroup.remove(this.hologram);
     this.hologram.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
+      o.material?.dispose();
     });
     this.hologram = null;
   }
 
-  _makeHologram() {
+  _makeHologram(vertical = false) {
     this._disposeHologram();
     const def = getBuildable(this.currentId);
     const group = new THREE.Group();
 
     // Ghost body derived from the real mesh.
-    const body = def.makeMesh(2).clone();
+    group.userData.vertical = vertical;
+    const half = vertical ? moduleHalfSize(def.id,true) : def.half;
+    const body = def.makeMesh(vertical);
     body.traverse((o) => {
       if (o.isMesh) {
+        o.geometry = o.geometry.clone();
+        if (def.id === "solar_panel") o.renderOrder = -2;
         o.material = new THREE.MeshBasicMaterial({
           color: VALID,
           transparent: true,
@@ -120,9 +201,10 @@ export class BuildSystem {
 
     // Wireframe edges for the Satisfactory look.
     const box = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(def.half.x * 2, def.half.y * 2, def.half.z * 2)),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2)),
       new THREE.LineBasicMaterial({ color: VALID, transparent: true, opacity: 0.9 })
     );
+    if (def.id === "solar_panel") box.renderOrder = -1;
     group.add(box);
     group.userData.bodyForTint = body;
     group.userData.boxForTint = box;
@@ -144,99 +226,118 @@ export class BuildSystem {
       Math.round(point.z / g) * g
     );
 
+    const def = getBuildable(this.currentId);
+    if (def.kind === "module") {
+      const hull = def.id !== "solar_panel";
+      const anchors = this.world.station.anchors(def.id);
+      const anchor = anchors.find(a => {
+        if (!hull) return a.position.distanceTo(point) < 2.4;
+        if (a.throat) {
+          const radial = Math.hypot(point.x-a.position.x,point.z-a.position.z);
+          return radial <= a.throatRadius &&
+            (Math.abs(point.y-a.target.y) < .42 || Math.abs(point.y-a.position.y) < .42);
+        }
+        return Math.abs(point.clone().sub(a.position).dot(a.dir)) < .42 &&
+          point.distanceTo(a.position) < 4.45;
+      });
+      return anchor ? { pos: this.world.station.destination(anchor,def.id), yaw: anchor.yaw, anchor, onSocket: true }
+        : { pos: snapped };
+    }
     // Socket snapping.
     let best = null;
     let bestD = 1.6;
     for (const s of this.world.sockets || []) {
       const sp = s.position || s;
       const d = sp.distanceTo(point);
-      if (d < bestD) { bestD = d; best = sp; }
+      if (d < bestD) { bestD = d; best = s; }
     }
-    if (best) return { pos: snapped.copy(best), onSocket: true };
+    if (best) return { pos: best.center.clone(), onSocket: true, yaw: best.yaw };
     return { pos: snapped, onSocket: false };
   }
 
   /** Compute validity against existing built objects. */
-  _validity(pos, def, onSocket = false) {
-    const box = new THREE.Box3().setFromCenterAndSize(pos, def.half.clone().multiplyScalar(2));
+  _validity(pos, def, onSocket = false, anchor, yaw = 0) {
+    const half = anchor?.dir?.y ? moduleHalfSize(def.id,true) : def.half;
+    const box = extent(pos,half,yaw);
+    const player = this.world.player?.group.position;
+    if (player && box.distanceToPoint(player) < coreRadius) return "invalid";
+    if (def.kind === "module") return this.world.station.fits(def.id,anchor) ? "valid" : "invalid";
+    if (!onSocket) return "invalid";
     for (const b of this.built) {
-      if (b.userData.defId === "tube") continue;
-      const other = b.userData.half;
-      const otherBox = new THREE.Box3().setFromCenterAndSize(b.position, other.clone().multiplyScalar(2));
+      // Installed hulls contain their sockets. Their shared end planes touch.
+      if (getBuildable(b.userData.defId).kind !== "machine") continue;
+      const otherBox = extent(b.position,b.userData.half,b.rotation.y);
       if (box.intersectsBox(otherBox)) return "invalid";
-    }
-    // Also avoid the station tube body.
-    if (this.world.station && !onSocket) {
-      const sb = this.world.station.userData.bounds;
-      if (sb && box.intersectsBox(sb) && def.kind !== "tube") return "invalid";
     }
     return "valid";
   }
 
+  // Location follows the drone even when orbit view moves the camera across
+  // a wall. Fixture assembly runs before the player is attached to the world.
+  _locationReason(def) {
+    const {station,player} = this.world;
+    if (!player) return "";
+    if (def.id === "solar_panel" && station.insideHull(player.group.position)) {
+      return station.airlocks.length ? "Fly outside through an airlock" : "Build an airlock and fly outside";
+    }
+    if (def.kind === "machine" && !station.insideHull(player.group.position)) {
+      return "Fly inside to install machines";
+    }
+    return "";
+  }
+
   update() {
+    if (this.editing) return this._updateEdit();
     if (!this.active || !this.hologram) return;
 
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hit = this._pickFreePoint();
-    if (!hit) return;
+    const pulse = .5 + .5 * Math.sin(performance.now() * .005);
+    this.markerMaterial.opacity = .48 + .49 * pulse;
+    for (const marker of this.snapMarkers.children) marker.scale.setScalar(.85 + .35 * pulse);
 
     const def = getBuildable(this.currentId);
-    const { pos, onSocket } = this._snap(hit.point);
-    this.hologram.position.copy(pos);
-    this.hologram.rotation.y = this.rotationSteps * (Math.PI / 4);
+    this.result.reason = this._locationReason(def);
+    this.snapMarkers.visible = !this.result.reason;
+    this.raycaster.setFromCamera(RETICLE, this.camera);
+    const hit = this.result.reason ? null : this._pickFreePoint();
+    if (!hit) {
+      this.cutaway.clear();
+      this.hologram.visible = false;
+      this.hologram.userData.anchor = null;
+      this.hologram.userData.snappedPos = null;
+      this.result.valid = false;
+      this.result.state = "invalid";
+      return;
+    }
+    this.hologram.visible = true;
 
-    const validity = this._validity(pos, def, onSocket);
-    const tint = validity === "valid" ? VALID : validity === "soft" ? SOFT : INVALID;
+    const { pos, onSocket, yaw, anchor } = this._snap(hit.point);
+    if (anchor && def.id === "hull_segment" && !!anchor.dir.y !== this.hologram.userData.vertical) {
+      this._makeHologram(!!anchor.dir.y);
+    }
+    this.hologram.userData.anchor = anchor;
+    this.hologram.scale.z = anchor?.mirror ?? 1;
+    if (def.kind === "module" && !anchor) this.hologram.visible = false;
+    this.hologram.position.copy(pos);
+    this.hologram.rotation.y = yaw ?? this.rotationSteps * (Math.PI / 4);
+
+    const validity = this._validity(pos, def, onSocket, anchor, yaw);
+    this.cutaway.update(validity === "valid" && anchor?.frame ? anchor : null,
+      this.camera, this.world.station, this.built, def.id, pos);
+    const tint = validity === "valid" ? VALID : INVALID;
     this.hologram.userData.bodyForTint.traverse((o) => { if (o.isMesh) o.material.color.copy(tint); });
     this.hologram.userData.boxForTint.material.color.copy(tint);
 
     this.result.valid = validity === "valid";
     this.result.state = validity;
 
-    // Update tube preview span.
-    if (def.twoClick && this.pendingStart) {
-      this._updateTubePreview(this.pendingStart, pos);
-    }
-
     this.hologram.userData.snappedPos = pos.clone();
     this.hologram.userData.validity = validity;
   }
 
   _pickFreePoint() {
-    // Raycast against station and built objects; fall back to a plane in front of camera.
-    const targets = [this.world.station, ...this.built].filter(Boolean);
-    const hits = this.raycaster.intersectObjects(targets, true);
-    if (hits.length) {
-      return { point: hits[0].point.clone(), normal: hits[0].face ? hits[0].face.normal.clone() : new THREE.Vector3(0, 1, 0) };
-    }
-    // Free plane at station-ish distance.
-    const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-    const p = new THREE.Vector3();
-    if (this.raycaster.ray.intersectPlane(plane, p)) return { point: p };
-    return null;
-  }
-
-  _updateTubePreview(a, b) {
-    if (!this.pendingPreview) {
-      this.pendingPreview = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.35, 0.35, 1, 10),
-        new THREE.MeshBasicMaterial({ color: VALID, transparent: true, opacity: 0.45 })
-      );
-      this.scene.add(this.pendingPreview);
-    }
-    const dir = new THREE.Vector3().subVectors(b, a);
-    const len = dir.length();
-    this.pendingPreview.visible = true;
-    this.pendingPreview.position.copy(a).addScaledVector(dir, 0.5);
-    this.pendingPreview.scale.set(1, Math.max(len, 0.001), 1);
-    this.pendingPreview.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-  }
-
-  _clearGuidelines() {
-    while (this.guidelines.children.length) {
-      const c = this.guidelines.children.pop();
-      if (c.geometry) c.geometry.dispose();
-    }
+    const targets = [this.world.station,...this.built.filter(b => b.parent !== this.world.station)];
+    // With only mounted hardware, empty space has no valid snap target.
+    return this.raycaster.intersectObjects(targets, true)[0] ?? null;
   }
 
   /** Commit the current hologram. Returns the built object or null. */
@@ -244,51 +345,31 @@ export class BuildSystem {
     if (!this.active || !this.hologram) return null;
     const def = getBuildable(this.currentId);
 
-    if (def.twoClick) {
-      const pos = this.hologram.userData.snappedPos;
-      if (!pos) return null;
-      if (!this.pendingStart) {
-        this.pendingStart = pos.clone();
-        return null; // awaiting second click
-      }
-      const a = this.pendingStart.clone();
-      const b = pos.clone();
-      this.pendingStart = null;
-      if (this.pendingPreview) this.pendingPreview.visible = false;
-      return this._placeTube(a, b, def);
-    }
-
     const pos = this.hologram.userData.snappedPos;
-    if (!pos || this.hologram.userData.validity === "invalid") return null;
+    if (!pos || this.hologram.userData.validity === "invalid" || this._locationReason(def)) return null;
 
-    const mesh = def.makeMesh();
+    const anchor = this.hologram.userData.anchor;
+    if (def.kind === "module" && (!anchor || !this.world.station.destination(anchor,def.id).equals(pos))) return null;
+    this.cutaway.clear();
+    const mesh = finishHardware(def.makeMesh(this.hologram.userData.vertical));
     mesh.position.copy(pos);
-    mesh.rotation.y = this.rotationSteps * (Math.PI / 4);
+    mesh.rotation.y = this.hologram.rotation.y;
     mesh.userData.defId = def.id;
-    mesh.userData.half = def.half;
-    mesh.userData.tag = def.id.toUpperCase() + "-" + String(this.built.length + 1).padStart(3, "0");
+    mesh.userData.half = mesh.userData.vertical ? moduleHalfSize(def.id,true) : def.half;
+    mesh.userData.tag = (def.id === "drill" ? "SEP" : def.id.toUpperCase()) + "-" + String(this.nextTag++).padStart(3, "0");
     mesh.userData.status = def.status || "IDLE";
     mesh.userData.actualDraw = 0;
     mesh.userData.throughput = 0;
+    if (anchor) {
+      if (!this.world.station.attach(mesh,anchor)) return null;
+    } else {
+      this.scene.add(mesh);
+      // Camera obstruction and picking both run before the next render.
+      mesh.updateMatrixWorld(true);
+    }
+    this.hologram.userData.snappedPos = null;
     this.built.push(mesh);
-    this.holoGroup.parent.add(mesh);
+    this._buildSnapMarkers();
     return mesh;
   }
-
-  _placeTube(a, b, def) {
-    const dir = new THREE.Vector3().subVectors(b, a);
-    const len = dir.length();
-    if (len < 0.2) return null;
-    const g = new THREE.Group();
-    const mesh = def.makeMesh(len);
-    g.add(mesh);
-    g.position.copy(a).addScaledVector(dir, 0.5);
-    g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.clone().normalize());
-    g.userData.defId = "tube";
-    g.userData.half = new THREE.Vector3(len / 2, 0.4, 0.4);
-    this.built.push(g);
-    this.holoGroup.parent.add(g);
-    return g;
-  }
 }
-

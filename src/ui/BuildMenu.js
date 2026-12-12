@@ -1,29 +1,77 @@
-import { BUILDABLES, CATEGORIES } from "../build/Buildables.js";
+import { BUILDABLES } from "../build/Buildables.js";
 
-/**
- * The build menu: category tabs, a grid of buildables, and a cost readout that
- * turns red for anything the station cannot currently afford.
- */
+const icons = {
+  Structure: "M3 19V7l9-4 9 4v12l-9 3z M3 7l9 4 9-4M12 11v11",
+  Power: "M14 2 4 14h7l-1 8 10-12h-7z",
+  Production: "M3 21V10l6 4v-4l6 4V5h4l2 16z M7 18h1m3 0h1m3 0h1",
+};
+
+const descriptions = {
+  hull_segment: "Add an eight-metre bay with four machine slots.",
+  airlock: "Cycle the doors to leave the station or return from space.",
+  junction: "Open a new landing with four horizontal outlets and connections above and below.",
+  solar_panel: "Generate power for the entire station while the array is in sunlight.",
+  drill: "Separate aluminum from ore in a sealed centrifugal drum.",
+  smelter: "Refine ore into iron for structural production.",
+  alloy_furnace: "Combine iron and carbon to produce steel.",
+  kiln: "Fire mineral feedstock to produce glass.",
+  electrolyzer: "Split water into hydrogen and oxygen.",
+  assembler: "Assemble steel and glass into components.",
+};
+
+export function placementTarget(def) {
+  if (def.id === "hull_segment") return "End window or junction floor / ceiling";
+  if (def.id === "solar_panel") return "Outside only · Side mount";
+  if (def.id === "junction" || def.id === "airlock") return "End window";
+  return "Inside only · Free wall socket";
+}
+
 export class BuildMenu {
-  constructor(onSelect) {
+  constructor(onSelect,onClose,hotbar) {
+    this.hotbar = hotbar;
+    this.category = "Production";
     this.onSelect = onSelect;
-    this.selected = null;
-    this.category = CATEGORIES[0];
     this.el = document.getElementById("build-menu");
-    this.tabsEl = document.getElementById("build-menu-tabs");
-    this.gridEl = document.getElementById("build-menu-grid");
-    this.infoEl = document.getElementById("build-menu-info");
+    this.grid = document.getElementById("build-menu-grid");
+    this.info = document.getElementById("build-menu-info");
     this.open = false;
-
-    this._renderTabs();
-    this._renderGrid();
+    this.categories = new Map();
+    for (const def of Object.values(BUILDABLES)) {
+      if (!this.categories.has(def.category)) this.categories.set(def.category,[]);
+      this.categories.get(def.category).push(def);
+    }
+    const tabs = document.getElementById("build-menu-tabs");
+    for (const [category,items] of this.categories) {
+      const button = document.createElement("button");
+      button.className = "build-tab";
+      button.dataset.category = category;
+      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[category]}"/></svg>
+        ${category}<small>${items.length}</small>`;
+      button.onclick = () => this.renderCategory(category);
+      tabs.append(button);
+    }
+    document.getElementById("catalog-close").onclick = onClose;
+    this.el.addEventListener("click",e => { if (e.target === this.el) onClose(); });
+    this.renderCategory(this.category);
   }
 
-  toggle() { this.open ? this.close() : this.show(); }
+  bindSlot(index) {
+    const item = this.highlighted;
+    this.hotbar.assign(index,item.id);
+    this.updateBadges();
+    document.getElementById("slot-feedback").textContent = item.name + " assigned to " + ((index+1)%10);
+  }
+
+  updateBadges() {
+    for (const card of this.grid.children)
+      card.querySelector("kbd").textContent = (this.hotbar.slots.indexOf(card.dataset.id)+1)%10;
+  }
 
   show() {
+    document.getElementById("slot-feedback").textContent = "Press 1–0 to assign the highlighted item";
     this.open = true;
     this.el.classList.remove("hidden");
+    this.el.querySelector(".build-tab.active").focus({preventScroll:true});
   }
 
   close() {
@@ -31,48 +79,48 @@ export class BuildMenu {
     this.el.classList.add("hidden");
   }
 
-  _renderTabs() {
-    this.tabsEl.innerHTML = "";
-    for (const c of CATEGORIES) {
-      const b = document.createElement("button");
-      b.textContent = c;
-      b.className = "build-tab" + (c === this.category ? " active" : "");
-      b.addEventListener("click", () => {
-        this.category = c;
-        this._renderTabs();
-        this._renderGrid();
-      });
-      this.tabsEl.appendChild(b);
-    }
-  }
-
-  _renderGrid() {
-    this.gridEl.innerHTML = "";
-    const items = Object.values(BUILDABLES).filter((b) => b.category === this.category);
+  renderCategory(category) {
+    this.category = category;
+    const items = this.categories.get(category);
+    this.el.querySelectorAll(".build-tab").forEach(button => {
+      const active = button.dataset.category === category;
+      button.classList.toggle("active",active);
+      button.setAttribute("aria-pressed",String(active));
+    });
+    document.getElementById("catalog-category").textContent = category;
+    document.getElementById("catalog-count").textContent = items.length + (items.length===1 ? " item" : " items");
+    this.grid.replaceChildren();
     for (const item of items) {
       const card = document.createElement("button");
       card.className = "build-card";
-      card.innerHTML =
-        '<div class="build-card-name">' + item.name + "</div>" +
-        '<div class="build-card-cost">' + fmtCost(item.cost) + "</div>";
-      card.addEventListener("click", () => {
-        this.selected = item.id;
-        for (const c of this.gridEl.children) c.classList.remove("selected");
-        card.classList.add("selected");
-        this.onSelect(item.id);
-      });
-      this.gridEl.appendChild(card);
+      card.dataset.id = item.id;
+      card.innerHTML = `<img alt="" draggable="false" src="${import.meta.env.BASE_URL}catalog/${item.id}.webp">
+        <kbd></kbd><span>${item.name}</span>`;
+      card.onmouseenter = card.onfocus = () => this.describe(item,card);
+      card.onclick = () => this.onSelect(item.id);
+      this.grid.append(card);
     }
+    this.updateBadges();
+    this.grid.scrollTop = 0;
+    this.describe(items[0],this.grid.firstElementChild);
   }
 
-  /** Update the footer info line with affordance. */
-  setInfo(text, ok) {
-    this.infoEl.textContent = text;
-    this.infoEl.style.color = ok ? "#bfe9ff" : "#ff6b6b";
+  describe(item,card) {
+    if (card.classList.contains("selected")) return;
+    this.grid.querySelector(".selected")?.classList.remove("selected");
+    card.classList.add("selected");
+    this.highlighted = item;
+    const power = item.power;
+    const cost = Object.entries(item.cost).map(([name,amount]) =>
+      `<div class="catalog-material"><span>${name}</span><strong>${amount} kg</strong></div>`).join("");
+    this.info.innerHTML = `
+      <img alt="" src="${import.meta.env.BASE_URL}catalog/${item.id}.webp">
+      <h3>${item.name}</h3>
+      <p>${descriptions[item.id]}</p>
+      <h4>Placement</h4><div>${placementTarget(item)}</div>
+      ${power ? `<h4>${power.generate ? "Peak output" : "Power draw"}</h4>
+        <div>${(power.draw ?? power.generate)/1000} kW</div>` : ""}
+      <h4>Build cost</h4>${cost}`;
+    this.info.scrollTop = 0;
   }
 }
-
-function fmtCost(cost) {
-  return Object.entries(cost).map(([k, v]) => v + " " + k).join(", ");
-}
-

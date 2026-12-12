@@ -18,6 +18,8 @@ export class Resources {
     this.aluminum = 0;   // kg
     this.iron = 0;       // kg
     this.steel = 0;      // kg
+    this.hydrogen = this.oxygen = this.carbon = 0;
+    this.glass = this.components = 0;
     this.money = 5_000;  // credits
 
     this.solarNow = 0;
@@ -43,34 +45,31 @@ export class Resources {
     }
 
     this.solarNow = peak * orbit.solarFactor;
-    this.drawNow = this.baseDraw + machineDraw;
-    this.netNow = this.solarNow - this.baseDraw;
 
-    // Throttle: how much of the machine demand the bus can actually serve.
-    const available = this.battery > 0 ? this.solarNow : 0;
+    // Share the available bus capacity and track actual processed mass.
+    const available = Math.max(0,this.solarNow + this.battery/Math.max(dt,.001) - this.baseDraw);
     this.throttle = machineDraw > 0 ? clamp01(available / machineDraw) : 1;
-
-    // Battery: charges from surplus solar minus base draw.
-    this.battery = clamp(this.battery + this.netNow * dt, 0, this.batteryCapacity);
-
-    // Machines refine while powered.
+    this.drawNow = this.baseDraw;
     for (const m of machines) {
       const def = getBuildable(m.userData.defId);
-      if (!def || !def.process) continue;
-      m.userData.actualDraw = def.power.draw * this.throttle;
-      const canRun = this.throttle > 0.05;
-      m.userData.status = canRun ? "RUNNING" : "NO POWER";
-      const rate = def.process.rate * this.throttle;
-      m.userData.throughput = canRun ? rate * 60 : 0;
-      if (canRun && def.process.in !== def.process.out) {
-        const have = this._stock(def.process.in);
-        const move = Math.min(have, rate * dt);
-        if (move > 0) {
-          this._stock(def.process.in, -move);
-          this._stock(def.process.out, move * 0.7); // mass loss in refining
-        }
+      if (!def?.process) continue;
+      const recipe = def.process;
+      const requested = recipe.rate * dt;
+      let mass = requested * this.throttle;
+      const inputs = recipe.inputs ?? { [recipe.in]:1 };
+      const outputs = recipe.outputs ?? { [recipe.out]:1 };
+      for (const [key,fraction] of Object.entries(inputs)) {
+        mass = Math.min(mass,this._stock(key)/fraction);
       }
+      for (const [key,fraction] of Object.entries(inputs)) this._stock(key,-mass*fraction);
+      for (const [key,fraction] of Object.entries(outputs)) this._stock(key,mass*fraction);
+      m.userData.actualDraw = requested ? def.power.draw * mass/requested : 0;
+      m.userData.status = !this.throttle ? "NO POWER" : mass > 0 ? "RUNNING" : "AWAITING INPUT";
+      m.userData.throughput = dt ? mass*60/dt : 0;
+      this.drawNow += m.userData.actualDraw;
     }
+    this.netNow = this.solarNow - this.drawNow;
+    this.battery = clamp(this.battery + this.netNow * dt, 0, this.batteryCapacity);
   }
 
   _stock(key, delta) {

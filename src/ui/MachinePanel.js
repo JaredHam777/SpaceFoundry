@@ -1,71 +1,65 @@
 import { getBuildable } from "../build/Buildables.js";
 
-/**
- * The per-machine interaction panel. Opened by interacting with a placed machine.
- * Shows inputs, outputs, rate, power draw, and status. This is the one-panel-per-
- * machine model locked in v0.4: no global routing graph.
- */
-export class MachinePanel {
-  constructor(onClose) {
-    this.onClose = onClose;
-    this.el = document.getElementById("machine-panel");
-    this.titleEl = document.getElementById("machine-panel-title");
-    this.bodyEl = document.getElementById("machine-panel-body");
-    this.machine = null;
+const byId = id => document.getElementById(id);
+const number = new Intl.NumberFormat("en", {maximumFractionDigits: 2});
 
-    document.getElementById("machine-panel-close").addEventListener("click", () => this.close());
+export class MachinePanel {
+  constructor(resources, onClose) {
+    this.resources = resources;
+    this.onClose = onClose;
+    this.el = byId("machine-panel");
+    this.machine = null;
+    byId("machine-panel-close").onclick = () => this.close();
+    this.el.onclick = e => { if (e.target === this.el) this.close(); };
   }
 
-  get open() { return !this.el.classList.contains("hidden"); }
+  get open() { return !!this.machine; }
 
   show(machine) {
     this.machine = machine;
     const def = getBuildable(machine.userData.defId);
-    this.titleEl.textContent = def.name.toUpperCase() + "  //  " + machine.userData.tag;
-    this._render();
+    byId("machine-panel-title").textContent = def.name;
+    byId("machine-tag").textContent = machine.userData.tag;
+    byId("machine-image").src = `${import.meta.env.BASE_URL}catalog/` + def.id + ".webp";
+    const recipe = def.process;
+    this.flows = [];
+    const rows = (label, materials) => Object.entries(materials).map(([key, fraction]) => {
+      const index = this.flows.push({key, fraction}) - 1;
+      return `<tr><th scope="row"><small>${label}</small>${key}</th>
+        <td id="flow-${index}"></td><td id="stock-${index}"></td></tr>`;
+    }).join("");
+    byId("machine-flows").innerHTML = `<table><thead><tr><th>Material</th><th>kg/min</th><th>Stock (kg)</th></tr></thead>
+      <tbody>${rows("In", recipe.inputs ?? {[recipe.in]:1})}
+      ${rows("Out", recipe.outputs ?? {[recipe.out]:1})}</tbody></table>`;
+    this.meters = [["Feed rate", recipe.rate*60, "kg/min"], ["Power draw", def.power.draw/1000, "kW"]];
+    byId("machine-meters").innerHTML = this.meters.map(([name,max,unit],i) =>
+      `<label>${name}<span id="rate-${i}"></span><progress max="${max}" id="meter-${i}"></progress></label>`).join("");
     this.el.classList.remove("hidden");
-  }
-
-  _render() {
-    const m = this.machine;
-    if (!m) return;
-    const def = getBuildable(m.userData.defId);
-    const st = m.userData;
-
-    const rows = [];
-    const port = (label, kind) =>
-      '<div class="mp-row"><span class="k">' + label + '</span><span class="v">' +
-      (kind === "in" ? "INPUT" : "OUTPUT") + "</span></div>";
-
-    if (def.power?.draw) port("Power draw", "in");
-    if (def.power?.generate) port("Power output", "out");
-    if (def.process) { port("Material in", "in"); port("Material out", "out"); }
-
-    rows.push('<div class="mp-row"><span class="k">STATUS</span><span class="v">' + (st.status || def.status || "IDLE") + "</span></div>");
-    if (st.throughput != null) {
-      rows.push('<div class="mp-row"><span class="k">THROUGHPUT</span><span class="v">' + st.throughput.toFixed(1) + " kg/min</span></div>");
-    }
-    if (def.power?.draw) {
-      rows.push('<div class="mp-row"><span class="k">POWER</span><span class="v">' + fmtW(st.actualDraw ?? 0) + " / " + fmtW(def.power.draw) + "</span></div>");
-    }
-
-    this.bodyEl.innerHTML = rows.join("");
+    this.nextUpdate = 0;
+    this.update();
+    byId("machine-panel-close").focus();
   }
 
   update() {
-    if (this.open) this._render();
+    if (!this.open || performance.now() < this.nextUpdate) return;
+    this.nextUpdate = performance.now() + 150;
+    const {status, throughput, actualDraw} = this.machine.userData;
+    byId("machine-status").textContent = status;
+    byId("machine-status").classList.toggle("running", status === "RUNNING");
+    this.flows.forEach(({key,fraction}, i) => {
+      byId("flow-"+i).textContent = number.format(throughput*fraction);
+      byId("stock-"+i).textContent = number.format(this.resources[key]);
+    });
+    this.meters.forEach(([,max,unit],i) => {
+      const value = i ? actualDraw/1000 : throughput;
+      byId("rate-"+i).textContent = number.format(value) + " / " + number.format(max) + " " + unit;
+      byId("meter-"+i).value = value;
+    });
   }
 
   close() {
     this.el.classList.add("hidden");
     this.machine = null;
-    if (this.onClose) this.onClose();
+    this.onClose();
   }
 }
-
-function fmtW(w) {
-  if (Math.abs(w) >= 1e6) return (w / 1e6).toFixed(2) + " MW";
-  if (Math.abs(w) >= 1e3) return (w / 1e3).toFixed(1) + " kW";
-  return Math.round(w) + " W";
-}
-
