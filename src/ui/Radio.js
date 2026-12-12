@@ -1,4 +1,4 @@
-import { chapters } from "../sim/Story.js";
+import { chapters, voiceRecordingsEnabled } from "../sim/Story.js";
 import "./story.css";
 
 const root=import.meta.env.BASE_URL+"story/";
@@ -17,7 +17,7 @@ export class Radio {
       if(action==="next") this.next();
       if(action==="skip") this.finish();
       if(action==="repeat") this.render();
-      if(action==="voice") {
+      if(voiceRecordingsEnabled && action==="voice") {
         const story=c.state.story;
         story.muted=!story.muted;
         this.render();
@@ -86,8 +86,8 @@ export class Radio {
           <div><small>${names[who]}</small><p aria-live="polite">${line}</p></div>
         </div>
         ${this.modal?`<footer>
-          <button data-radio="voice">${story.muted?"Enable voice":"Mute"}</button>
-          <button data-radio="repeat">Repeat</button>
+          ${voiceRecordingsEnabled?`<button data-radio="voice">${story.muted?"Enable voice":"Mute"}</button>
+          <button data-radio="repeat">Repeat</button>`:""}
           ${!gate && !end?'<button data-radio="skip">Skip</button>':""}
           <span>${this.index+1} / ${this.lines.length}</span>
           <button data-radio="next">${end?(gate?"Cut the Hive link":"Continue"):gate && this.index===2?"Read receipt":"Next"} ›</button>
@@ -97,7 +97,7 @@ export class Radio {
     this.deadline=performance.now()+Math.max(3400,line.length*68);
     this.audio?.pause();
     this.audio=null;
-    if(!story.muted) {
+    if(voiceRecordingsEnabled && !story.muted) {
       this.audio=new Audio(root+this.id+"-"+this.index+".mp3");
       this.audio.play().catch(()=>{}); // Timed subtitles also work without a decoder.
     }

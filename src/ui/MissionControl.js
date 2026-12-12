@@ -3,7 +3,7 @@ import { icon } from "./Inventory.js";
 import { sites, tech, imports, stockKeys, goods, deposits } from "../sim/Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
 import { surfaceCamera } from "../world/Surface.js";
-import { chapters } from "../sim/Story.js";
+import { chapters, voiceRecordingsEnabled } from "../sim/Story.js";
 import { maneuver, colonyAction } from "../sim/Lumen.js";
 import { covertPanel, colonyPanel } from "./Colony.js";
 import "./mission.css";
@@ -65,7 +65,7 @@ export class MissionControl {
       this.land();
       return this.close();
     }
-    if(action==="voice") c.state.story.muted=!c.state.story.muted;
+    if(voiceRecordingsEnabled && action==="voice") c.state.story.muted=!c.state.story.muted;
     if(action==="move") {
       maneuver(c,Number(key));
       if(c.state.story.carry) return this.close();
@@ -181,7 +181,7 @@ export class MissionControl {
     <p>${num(c.r.fuel)} kg fuel   ·   ${c.count("drive")?"Drive online":"Drive missing"}   ·   ${c.count("thruster")} thruster pods</p>
     ${this.orders("drive")}
     ${s.story?`<h3>Transmission log</h3>
-      ${button("voice",s.story.muted?"Enable voices":"Mute voices")}
+      ${voiceRecordingsEnabled?button("voice",s.story.muted?"Enable voices":"Mute voices"):""}
       ${s.story.log.map(id=>button("replay/"+id,"▷ "+chapters[id][0])).join(" ")}`:""}`;
   }
   Landing() {

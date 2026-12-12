@@ -1,5 +1,13 @@
 [
   {
+    "id": "0.11.1",
+    "date": "2026-12-12",
+    "title": "Text-only transmissions",
+    "changes": [
+      "Voice recordings are off for now. Read dialogue as it arrives or revisit it in Mission Control. Music and sound effects are unchanged."
+    ]
+  },
+  {
     "id": "0.11.0",
     "date": "2026-12-12",
     "title": "On foot on Lumen",

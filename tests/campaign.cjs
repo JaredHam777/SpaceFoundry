@@ -176,7 +176,10 @@ function play() {
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
   try {
     const page=await browser.newPage({viewport:{width:1080,height:720},deviceScaleFactor:.4});
-    const errors=[];
+    const errors=[],recordings=[];
+    page.on("request",req=>{
+      if(/\/story\/.*\.mp3$/i.test(new URL(req.url()).pathname)) recordings.push(req.url());
+    });
     page.on("pageerror",e=>{errors.push(e.message);console.error(e.stack);});
 
     await page.goto(process.env.TEST_URL||"http://127.0.0.1:5198/SpaceFoundry/");
@@ -185,7 +188,8 @@ function play() {
     await page.locator('[name="guide"]').uncheck();
     await page.locator('[data-start="begin"]').click();
     await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
-    await page.waitForFunction(()=>__OF__.mission.radio.audio?.currentTime>0);
+    await page.locator("#radio .transmission p").waitFor();
+    assert.deepEqual(recordings,[]);
     if(process.env.UI_SHOTS) await page.screenshot({path:"previews/story-intro.png"});
     const result=await page.evaluate(play);
     console.log("Campaign completed",result);
@@ -230,7 +234,7 @@ function play() {
     await page.keyboard.press("t");
     await dispatch("home");
     await chapter("gate");
-    await page.locator('[data-radio="voice"]').click();
+    assert.equal(await page.locator('[data-radio="voice"],[data-radio="repeat"]').count(),0);
     await page.evaluate(()=>{
       const radio=__OF__.mission.radio;
       while(radio.index<2) radio.next();
@@ -329,6 +333,7 @@ function play() {
     assert.ok(await page.evaluate(()=>__OF__.walk.active && __OF__.walk.console(18)));
     await control();
     assert.equal(await page.locator(".plots svg").count(),15);
+    assert.deepEqual(recordings,[]);
     assert.deepEqual(errors,[]);
     console.log("Restored station, inventory and completed tech tree.");
   } finally {await browser.close();}

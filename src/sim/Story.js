@@ -1,3 +1,5 @@
+export const voiceRecordingsEnabled = false;
+
 export const chapters = {
   earth: ["Night shift", "Low Earth orbit", "", [
     ["martin", "Morning, Kit. Martin Vega, Mission Control. Turn around for me? Just your head, buddy. I want to see my window."],
