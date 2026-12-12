@@ -1,3 +1,4 @@
+import { icon } from "./Inventory.js";
 // Discrete ledger events only. Streaming production bypasses this channel.
 export function showChanges(changes,stock) {
   let index=0;
@@ -7,7 +8,7 @@ export function showChanges(changes,stock) {
     if(!target && stock && key in stock) {
       const row=document.createElement("div");
       row.className="row";
-      row.innerHTML=`<span class="k">${key}</span><span class="v" id="hud-${key}"></span>`;
+      row.innerHTML=`<span class="k">${icon(key)}${key}</span><span class="v" id="hud-${key}"></span>`;
       document.getElementById("hud-bottom-right").prepend(row);
       target=row.lastElementChild;
       target.temporary=true;
@@ -21,7 +22,7 @@ export function showChanges(changes,stock) {
     const badge=document.createElement("div");
     const label=key==="money"?"credits":key;
     badge.className="ledger "+(amount>0?"gain":"loss");
-    badge.textContent=(amount>0?"+":"−")+Math.abs(amount)+" "+label;
+    badge.textContent=(amount>0?"+":"−")+Number(Math.abs(amount).toFixed(2))+" "+label;
     document.body.append(badge);
     const row=index++;
     const x=rect?.width ? rect.right-badge.offsetWidth : innerWidth-badge.offsetWidth-22;

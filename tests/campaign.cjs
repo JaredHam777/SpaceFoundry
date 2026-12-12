@@ -46,8 +46,9 @@ function play() {
   place("console",true);
   b.select("lander"); b.update();
   check(!b.commit() && b.result.reason.includes("Research"),"locked"); b.clear();
+  place("junction"); x+=2;
   place("drive");
-  check(r.steel===355,"construction debit");
+  check(r.steel===295,"construction debit");
   check(!c.dispatch("travel"),"no thruster");
   function attach(id,from,to) {
     camera.position.set(...from);player.group.position.copy(camera.position);
@@ -55,7 +56,7 @@ function play() {
     b.select(id);b.update();check(b.commit(),id+" "+b.result.reason);b.clear();
   }
   attach("airlock",[-8,0,0],[-12,0,0]);
-  attach("thruster",[2,0,-19],[2,0,-4]);
+  attach("thruster",[17,0,-16],[17,0,-5]);
   player.group.position.set(0,0,0);expedition.update(.05,b.built);
   dispatch("travel");
   check(!c.dispatch("travel")&&!c.dispatch("mine"),"skip manual mining");
@@ -68,12 +69,28 @@ function play() {
   camera.position.copy(point);camera.position.x+=2;
   player.group.position.copy(camera.position);camera.updateMatrixWorld();
   expedition.update(.05,b.built);
-  expedition.sample(camera,true,6);
-  check(c.state.pack===60 && r.ore===0,"isolated drone cargo");
+  const before=expedition.contact(camera);
+  expedition.sample(camera,true,.25);
+  const after=expedition.contact(camera);
+  check(before.distanceTo(after)>.1,"surface unchanged");
+  for(let i=0;i<30 && c.carried<60;i++) {
+    camera.position.copy(after);camera.position.x+=1;
+    player.group.position.copy(camera.position);camera.updateMatrixWorld();
+    expedition.sample(camera,true,.25);
+    after.copy(expedition.hit);
+  }
+  check(c.carried===60 && r.ore===0,"isolated drone cargo");
   expedition.sample(camera,false,.1);
   player.group.position.set(0,0,0);expedition.update(.05,b.built);
-  check(!c.state.pack && r.ore===51,"unloaded");
+  check(c.carried===60 && r.ore===0,"premature unload");
+  place("dock",true);
+  mission.show("Cargo");mission.order("unload");
+  check(!c.carried && r.ore===51,"unloaded");
+  mission.order("take","iron"); check(c.carried===10 && r.iron===90,"withdraw");
+  mission.order("unload");mission.close();
+  check(!c.carried && r.iron===100 && c.state.loads===1,"double payout");
   place("freight",true);
+  c.buy("steel"); c.buy("aluminum");
   place("survey");
   check(r.processor===1,"starter processor"); place("lab");
   place("smelter",true); place("drill",true);
@@ -150,12 +167,16 @@ function play() {
     page.on("pageerror",e=>{errors.push(e.message);console.error(e.stack);});
 
     await page.goto(process.env.TEST_URL||"http://127.0.0.1:5198/SpaceFoundry/");
+    await page.locator('[data-start="new"]').click({timeout:90000});
+    await page.locator('[name="guide"]').uncheck();
+    await page.locator('[data-start="begin"]').click();
     await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
     const result=await page.evaluate(play);
     console.log("Campaign completed",result);
 
     await page.waitForLoadState('networkidle');
     await page.reload();
+    await page.locator('[data-start="continue"]').click({timeout:90000});
     await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
     assert.deepEqual(await page.evaluate(()=>[__OF__.campaign.state.flags.complete,__OF__.build.built.length,__OF__.campaign.state.site]),[true,result.count,4]);
     await page.keyboard.press("t");

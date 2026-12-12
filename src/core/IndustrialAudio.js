@@ -56,7 +56,7 @@ function torch(samples, rate) {
 // Render once per cue and reuse the buffer. No new audio nodes per frame.
 export function synthesize(name, rate) {
   const duration = {
-    motor:2, torch:2, impact:.94, build:1.45, delete:1.1, hatch:1.25,
+    burn:4, maneuver:2, motor:2, torch:2, impact:.94, build:1.45, delete:1.1, hatch:1.25,
     reset:.65, blocked:.45, open:.27, close:.28, select:.16, view:.19,
   }[name];
   if (!duration) return null;
@@ -64,6 +64,25 @@ export function synthesize(name, rate) {
   const hit = (t,f,level,decay) => strike(data,rate,t,f,level,decay);
   const air = (t,length,level) => vent(data,rate,t,length,level);
   switch (name) {
+    case "burn": {
+      let bass=0,airflow=0;
+      for(let i=0;i<data.length;i++) {
+        const phase=tau*i/rate;
+        const noise=Math.random()*2-1;
+        bass+=(noise-bass)*(1-Math.exp(-tau*93/rate));
+        airflow+=(noise-airflow)*(1-Math.exp(-tau*1470/rate));
+        data[i]=Math.tanh(bass*1.45+airflow*.32+.29*Math.sin(phase*42+.7*Math.sin(phase*2))+.18*Math.sin(phase*64));
+      }
+      break;
+    }
+    case "maneuver": {
+      let n=0;
+      for(let i=0;i<data.length;i++) {
+        n+=((Math.random()*2-1)-n)*.32;
+        data[i]=n*.52+.12*Math.sin(tau*i/rate*330);
+      }
+      break;
+    }
     case "motor": motor(data,rate); break;
     case "torch": torch(data,rate); break;
     case "impact": hit(0,86,.43,.13); hit(.012,181,.12,.09); break;

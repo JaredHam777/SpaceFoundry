@@ -19,7 +19,7 @@
 #mission p {margin:5px 0 14px}
 #mission progress {width:100%;accent-color:#54dfbf;margin-bottom:15px}
 #mission .orders,#mission .stocks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:10px}
-#mission .stocks {grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:6px}
+#mission .stocks {grid-template-columns:repeat(auto-fit,minmax(184px,1fr));gap:6px}
 #mission .stocks div {display:flex;justify-content:space-between;background:#122939;padding:6px 10px;text-transform:capitalize}
 #mission article {margin:6px 0;border-radius:6px;font-size:12px}
 #mission img {width:80px}

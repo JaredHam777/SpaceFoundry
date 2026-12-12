@@ -1,3 +1,4 @@
+import { icon } from "./Inventory.js";
 import { sites, tech, imports, stockKeys, goods, deposits } from "../sim/Campaign.js";
 import { getBuildable } from "../build/Buildables.js";
 import { surfaceCamera } from "../world/Surface.js";
@@ -6,8 +7,8 @@ import "./mission.css";
 const button=(action,label,disabled=false,active=false)=>`<button data-order="${action}" ${disabled?"disabled":""} class="${active?"chosen":""}">${label}</button>`;
 const num=n=>n.toFixed(1);
 const art=id=>`<img alt="" src="${import.meta.env.BASE_URL}catalog/${id}.webp">`;
-export const panels={console:"Flight",lab:"Research",industry:"Industry",freight:"Imports",lander:"Landing",hangar:"Mining",skimmer:"Skimming",auger:"Rig"};
-const titles={Flight:"Mission Control",Research:"Research Lab",Industry:"Industry Terminal",Imports:"Earth Freight",Landing:"Lander Bay",Mining:"Mining Hangar",Skimming:"Cloud Skimmer",Surface:"Lander uplink",Rig:"Asteroid Drill"};
+export const panels={dock:'Cargo',console:"Flight",lab:"Research",industry:"Industry",freight:"Imports",lander:"Landing",hangar:"Mining",skimmer:"Skimming",auger:"Rig"};
+const titles={Cargo:'Cargo Dock',Flight:"Mission Control",Research:"Research Lab",Industry:"Industry Terminal",Imports:"Earth Freight",Landing:"Lander Bay",Mining:"Mining Hangar",Skimming:"Cloud Skimmer",Surface:"Lander uplink",Rig:"Asteroid Drill"};
 // Column and depth only. Lines, visibility and purchase checks use the same prerequisites.
 const layout={
   metallurgy:[1,0],boring:[0,1],fabrication:[1,1],chemistry:[2,1],
@@ -54,6 +55,8 @@ export class MissionControl {
     const c=this.c;
     if(action==="close") return this.close();
     this.sound?.play("select");
+    if(action==="unload") c.unload();
+    if(action==="take") c.withdraw(key);
     if(action==="auto" && c.state.learned.logistics) c.state.auto=!c.state.auto;
     if(action==="rig" && c.count("auger") && c.state.site===1 && !c.state.job) c.state.drilling=!c.state.drilling;
     if(action==="node") this.selected=key;
@@ -95,7 +98,7 @@ export class MissionControl {
     const c=this.c,s=c.state,r=c.r;
     this.el.querySelector("header strong").textContent=titles[this.tab].toUpperCase();
     this.el.querySelector("header span").textContent=this.tab==="Imports"?r.money.toLocaleString()+" credits":
-      this.tab==="Research"?Math.floor(s.science)+" Science":sites[s.site];
+      this.tab==="Research"?Math.floor(s.science)+" / "+(c.bank||250)+" Science":sites[s.site];
     this.el.classList.toggle("on-surface",this.tab==="Surface");
     const content=this[this.tab]();
     // Preserve focus, held clicks and scrolling during live telemetry refreshes.
@@ -117,7 +120,7 @@ export class MissionControl {
     }
     const footer=this.el.querySelector("footer");
     footer.textContent=this.tab==="Research"?
-      num(s.data)+" data   •   +"+num(c.stream)+" data/s   •   +"+num(c.rate)+" Science/s":
+      num(s.data)+" data   •   +"+num(c.stream)+" data/s   •   +"+c.rate.toFixed(2)+" Science/s":
       this.tab==="Imports"?this.receipt||"Select a shipment to review its price.":
       this.tab==="Industry"?"Select Pause to reserve a machine’s inputs.":s.job?c.objective():"Station link active";
   }
@@ -169,7 +172,7 @@ export class MissionControl {
     const selected=this.selected??keys.find(k=>c.visibleTech(k)&&!s.learned[k])??"metallurgy";
     const [name,price,parents,,ids,desc]=tech[selected];
     const reason=c.researchReason(selected);
-    return `<p>Orbital Survey and field labs send data. Powered research labs turn it into Science. More stored data speeds up research.</p>
+    return `<p>Orbital Survey and field labs send data. Powered research labs turn it into Science. More data speeds up research. Spend Science before the bank fills or add another lab for 50 more capacity.</p>
       <div class="science-layout"><div class="branches" style="height:${rows*104}px">
       <svg viewBox="0 0 300 ${rows*100}" preserveAspectRatio="none" fill="none" stroke-width="1.4">${links}</svg>
       ${keys.map(k=>{
@@ -184,7 +187,18 @@ export class MissionControl {
       ${button("research/"+selected,reason||"Research • "+price+" Science",!!reason)}</aside></div>`;
   }
   stocks() {
-    return `<div class="stocks">${stockKeys.filter(k=>this.c.discovered(k)).map(k=>`<div>${k} <b>${num(this.c.r[k])}</b></div>`).join("")}</div>`;
+    return `<div class="stocks">${stockKeys.filter(k=>this.c.discovered(k)).map(k=>`<div><span>${icon(k)}${k}</span> <b>${num(this.c.r[k])}</b></div>`).join("")}</div>`;
+  }
+  Cargo() {
+    const c=this.c;
+    const bag=Object.entries(c.state.inventory).map(([k,v])=>icon(k)+num(v)+" kg "+k).join(" · ");
+    return `<h2>Drone connected • ${num(c.carried)} / ${c.holdLimit} kg</h2>
+      <progress max="${c.holdLimit}" value="${c.carried}"></progress>
+      <article><div>${bag||"Hold empty"}</div>${button("unload","Unload all",!c.carried)}</article>
+      <p>Regolith separates into ore, carbon and silicon on delivery. Earth pays 4 credits per kg.</p>
+      <h3>Station storage</h3><p>Choose a material to load up to 10 kg.</p>
+      <div class="freight">${stockKeys.filter(k=>c.discovered(k)&&c.r[k]>0).map(k=>
+        button("take/"+k,`<b>${icon(k)}${k}</b><small>${num(c.r[k])} kg</small>`,c.r[k]<1||c.holdLimit-c.carried<1)).join("")}</div>`;
   }
   Industry() {
     return `<h2>Station inventory · kg</h2>${this.stocks()}${this.c.count("auger")?this.Rig():""}
@@ -198,7 +212,7 @@ export class MissionControl {
     const c=this.c,k=this.pending;
     return `<h2>Supply shipments</h2><p>Orders deliver directly to station storage.</p>
       <div class="freight">${Object.entries(imports).filter(([id])=>c.discovered(id)).map(([id,[qty,price]])=>button("choose/"+id,
-        `<b>${id}</b><small>${qty} kg • ${price} cr</small>`,false,id===k)).join("")}</div>
+        `<b>${icon(id)}${id}</b><small>${qty} kg • ${price} cr</small>`,false,id===k)).join("")}</div>
       ${k?`<article><div><b>Import ${imports[k][0]} kg ${k}?</b><small>${num(c.r[k])} kg aboard</small></div>${button("cancel","Cancel")}${button("buy/"+k,c.r.money<imports[k][1]?"Insufficient credits":"Confirm • "+imports[k][1]+" cr",c.r.money<imports[k][1])}</article>`:""}`;
   }
   Surface() {

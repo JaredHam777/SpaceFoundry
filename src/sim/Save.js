@@ -2,21 +2,38 @@ import { getBuildable } from "../build/Buildables.js";
 import { Vector3 } from "three";
 import { stockKeys } from "./Campaign.js";
 
-const key="foundry.campaign.v1";
+const version=2;
+const prefix="foundry.slot.";
+export const newSlot=name=>({key:prefix+(crypto.randomUUID?.()??crypto.getRandomValues(new Uint32Array(4)).join("-")),name});
+export function listSaves() {
+  const slots=[];
+  for(let i=0;i<localStorage.length;i++) {
+    const key=localStorage.key(i);
+    if(!key.startsWith(prefix)) continue;
+    try {
+      const d=JSON.parse(localStorage.getItem(key));
+      if(d.version===version && d.state && Array.isArray(d.layout)) slots.push({key,name:d.name||"Original station",
+        time:d.savedAt||0,site:d.state.site,creative:!!d.state.options?.creative});
+    } catch { /* A damaged entry should not hide other stations. */ }
+  }
+  return slots.sort((a,b)=>b.time-a.time);
+}
 const stocks=[...stockKeys,"battery","money"];
-export function saveCampaign(c,orbit) {
+export function saveCampaign(c,orbit,slot=c.slot) {
   const layout=c.built.map(({userData:u,position,rotation})=>({
     id:u.defId,pos:position.toArray(),yaw:rotation.y,paused:u.paused,vertical:u.shaft??u.vertical,retrofit:u.retrofit
   }));
   const seed=c.station.solids.filter(s=>s.section.userData.retrofit&&!s.section.userData.defId).map(s=>s.section.position.toArray());
-  const eva=c.state.pack>0 ? c.player.group.position.toArray() : null;
-  localStorage.setItem(key,JSON.stringify({layout,seed,eva,state:c.state,time:orbit.t,
+  const eva=c.player.group.position.toArray();
+  const {firstPerson,radius,pitch,yaw}=c.view;
+  const view={firstPerson,radius,pitch,yaw,heading:c.player.group.rotation.y};
+  localStorage.setItem(slot.key,JSON.stringify({name:slot.name,savedAt:Date.now(),version,layout,seed,eva,view,state:c.state,time:orbit.t,
     inventory:Object.fromEntries(stocks.map(k=>[k,c.r[k]]))}));
 }
 
 export function restoreCampaign(c,orbit,build) {
-  const data=JSON.parse(localStorage.getItem(key));
-  if(!data) return;
+  const data=JSON.parse(localStorage.getItem(c.slot.key));
+  if(data?.version!==version) throw Error("Unsupported save format");
   const station=build.world.station;
   for(const pos of data.seed??[]) {
     const center=new Vector3(...pos);
@@ -45,15 +62,13 @@ export function restoreCampaign(c,orbit,build) {
   }
   if(data.state.learned.storage) c.r.batteryCapacity=15_000_000;
   Object.assign(c.r,data.inventory);
-  const old=data.state;
-  if(old.science===undefined) {
-    old.science=old.rp||0;
-    delete old.rp;
-    if(old.learned.logistics) old.learned.boring=true;
-    if(!old.site && !c.count("lab")) c.r.processor=Math.max(1,c.r.processor);
+  c.state=data.state;
+  if(data.eva) c.player.group.position.fromArray(data.eva);
+  if(data.view) {
+    const {heading,firstPerson,radius,pitch,yaw}=data.view;
+    c.player.group.rotation.y=heading;
+    Object.assign(c.view,{firstPerson,radius,pitch,orbitYaw:yaw});
+    document.body.classList.toggle("orbit-view",!firstPerson);
   }
-  c.state={...c.state,...old};
-  c.state.farthest??=c.state.site;
-  if(data.eva && c.state.pack>0) c.player.group.position.fromArray(data.eva);
   orbit.t=data.time;
 }

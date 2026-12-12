@@ -49,7 +49,7 @@ export class FlightView {
     this.radius = THREE.MathUtils.clamp(this.radius * Math.exp(delta * .001), 1.2, 12);
   }
 
-  update(cameraObstacles) {
+  update(cameraObstacles,shoulder=false) {
     const { body, camera } = this;
     camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
     camera.position.copy(body.position);
@@ -60,8 +60,7 @@ export class FlightView {
     }
 
     // Shorten the orbit arm at walls without changing the selected zoom.
-    // The camera follows exactly the same orbit in every tool mode.
-    this.back.set(0, 0, this.radius).applyQuaternion(camera.quaternion);
+    this.back.set(shoulder?.97:0, shoulder?.48:0, this.radius).applyQuaternion(camera.quaternion);
     const arm = this.back.length();
     this.back.normalize();
     this.ray.set(body.position, this.back);

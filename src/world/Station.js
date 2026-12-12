@@ -159,7 +159,7 @@ export function createArrayModule() {
   return mount.add(pivot);
 }
 
-export const external=id=>["solar_panel","thruster","auger"].includes(id);
+export const external=id=>["solar_panel","auger"].includes(id);
 export const specialistIds = new Set();
 const X = new THREE.Vector3(1,0,0);
 const Z = new THREE.Vector3(0,0,1);
@@ -171,6 +171,7 @@ const plugTemplate = plug();
 export function moduleHalfSize(id,vertical = false) {
   if (id === "junction") return new THREE.Vector3(5,5,5);
   if (vertical) return new THREE.Vector3(4.38,HALF,4.38);
+  if (id==="thruster") return new THREE.Vector3(2.25,4.1,4.1);
   if (external(id)) return new THREE.Vector3(1.75,2.2,5.1);
   return new THREE.Vector3(HALF,4.38,4.38);
 }
@@ -295,6 +296,7 @@ class Station extends THREE.Group {
   }
 
   destination(anchor,id) {
+    if(id==="thruster") return anchor.position.clone().addScaledVector(anchor.dir,2.25);
     return id === "junction" ? anchor.position.clone().addScaledVector(anchor.dir,5) : anchor.center.clone();
   }
 
@@ -314,7 +316,7 @@ class Station extends THREE.Group {
   register(section,id) {
     const box = extent(section.position,moduleHalfSize(id,section.userData.vertical),section.rotation.y);
     this.solids.push({section,box,id});
-    if (!external(id)) this.userData.bounds.union(box);
+    if (!external(id) && id!=="thruster") this.userData.bounds.union(box);
     this.add(section);
   }
 
@@ -366,9 +368,9 @@ class Station extends THREE.Group {
   }
 
   anchors(id) {
-    if (id === "airlock" || specialistIds.has(id)) return this.ends;
-    if (id === "hull_segment") return this.ends.concat(this.verticalEnds);
-    if (id === "junction") return this.ends.concat(this.verticalEnds.filter(e => !e.throat));
+    if (id === "thruster" || id === "airlock" || specialistIds.has(id)) return this.ends.filter(e=>!e.engine);
+    if (id === "hull_segment") return this.ends.filter(e=>!e.engine).concat(this.verticalEnds);
+    if (id === "junction") return this.ends.filter(e=>!e.engine).concat(this.verticalEnds.filter(e => !e.throat));
     if (external(id)) return this.mounts.filter(m => !m.occupied);
     return this.userData.sockets;
   }
@@ -376,7 +378,7 @@ class Station extends THREE.Group {
   retrofitReason(section,built,player) {
     const solid=this.solids.find(s=>s.section===section);
     if(!solid || solid.id!=="hull_segment" || section.userData.specialist) return "Select a straight tube";
-    if(this.mounts.some(m=>m.owner===section && m.occupied) ||
+    if(this.ends.some(e=>e.section===section && e.engine) || this.mounts.some(m=>m.owner===section && m.occupied) ||
        built.some(m=>m.parent!==this && solid.box.containsPoint(m.position))) return "Remove mounted hardware first";
     const box=this.crossingBox(section).expandByScalar(-.001);
     if(this.solids.some(s=>s!==solid && s.box.intersectsBox(box)) ||
@@ -445,7 +447,7 @@ class Station extends THREE.Group {
 
   insideHull(position) {
     return this.solids.some(({section,id,box}) => {
-      if (external(id) || !box.containsPoint(position)) return false;
+      if (id==="thruster" || external(id) || !box.containsPoint(position)) return false;
       // The corners of the broad-phase bounding box are in space.
       const {x,y,z} = section.worldToLocal(position.clone());
       if (section.userData.vertical) return Math.hypot(x,z) < 4;
@@ -459,7 +461,8 @@ class Station extends THREE.Group {
   removalReason(section,position,built) {
     const solid = this.solids.find(s => s.section === section);
     if (!solid || !section.userData.defId) return "Original station hardware";
-    if (external(solid.id)) return "";
+    if(this.ends.some(e=>e.section===section && e.engine)) return "Remove the thruster first";
+    if (external(solid.id) || solid.id==="thruster") return "";
     if (solid.box.distanceToPoint(position) < coreRadius + .2) return "Move clear of this module";
     if (this.mounts.some(m => m.owner === section && m.occupied)) return "Remove exterior attachments first";
     if (built.some(m => m.parent !== this && solid.box.containsPoint(m.position))) return "Remove the machines first";
@@ -468,7 +471,7 @@ class Station extends THREE.Group {
     }
     const links = new Map();
     for (const s of this.solids) {
-      if (!external(s.id) && s !== solid) links.set(s.section,[]);
+      if (!external(s.id) && s.id!=="thruster" && s !== solid) links.set(s.section,[]);
     }
     for (const {a,b} of this.joins) {
       if (a.section === section || b.section === section) {
@@ -506,6 +509,11 @@ class Station extends THREE.Group {
     for (const geometry of unique) geometry.dispose();
     section.releaseSign?.();
     for (const gate of section.gates ?? []) gate.indicator.dispose();
+    if(solid.id==="thruster") {
+      const end=this.ends.find(e=>e.engine===section);
+      if(end) delete end.engine;
+      return;
+    }
     if (external(solid.id)) {
       const mount = this.mounts.find(m => m.array === section);
       mount.occupied = false;
@@ -536,7 +544,7 @@ class Station extends THREE.Group {
     }
     this.userData.bounds.makeEmpty();
     for (const s of this.solids) {
-      if (!external(s.id)) this.userData.bounds.union(s.box);
+      if (!external(s.id) && s.id!=="thruster") this.userData.bounds.union(s.box);
     }
     this.updateMatrixWorld(true);
   }
@@ -547,7 +555,11 @@ class Station extends THREE.Group {
     const center = this.destination(anchor,id);
     module.position.copy(center);
     module.rotation.y = anchor.yaw;
-    if (id === "airlock") {
+    if(id==="thruster") {
+      anchor.engine=module;
+      module.scale.x=-(anchor.dir.x||anchor.dir.z);
+      this.register(module,id);
+    } else if (id === "airlock") {
       this.register(module,id);
       module.outside = anchor.dir.x || anchor.dir.z;
       module.clearance = exitClearance(anchor);

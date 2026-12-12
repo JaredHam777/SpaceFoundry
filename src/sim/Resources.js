@@ -39,7 +39,7 @@ export class Resources {
       if (!def) continue;
       if (def.power?.generate) peak += def.power.generate;
       if (def.id==='auger' && !m.userData.enabled) continue;
-      if (def.power?.draw && !m.userData.paused && (!def.process ||
+      if (def.power?.draw && !m.userData.paused && (this.options?.unlimited || !def.process ||
         Object.keys(def.process.inputs ?? {[def.process.in]:1}).every(k=>this[k]>0))) {
         active.add(m);
         machineDraw += def.power.draw;
@@ -50,7 +50,7 @@ export class Resources {
 
     // Share the available bus capacity and track actual processed mass.
     const available = Math.max(0,this.solarNow + this.battery/Math.max(dt,.001) - this.baseDraw);
-    this.throttle = machineDraw > 0 ? clamp01(available / machineDraw) : 1;
+    this.throttle = !this.options?.power && machineDraw > 0 ? clamp01(available / machineDraw) : 1;
     this.drawNow = this.baseDraw;
     for (const m of machines) {
       const def = getBuildable(m.userData.defId);
@@ -68,10 +68,10 @@ export class Resources {
       let mass = active.has(m) ? requested*this.throttle : 0;
       const inputs = recipe.inputs ?? { [recipe.in]:1 };
       const outputs = recipe.outputs ?? { [recipe.out]:1 };
-      for (const [key,fraction] of Object.entries(inputs)) {
+      if(!this.options?.unlimited) for (const [key,fraction] of Object.entries(inputs)) {
         mass = Math.min(mass,this._stock(key)/fraction);
       }
-      for (const [key,fraction] of Object.entries(inputs)) this._stock(key,-mass*fraction);
+      if(!this.options?.unlimited) for (const [key,fraction] of Object.entries(inputs)) this._stock(key,-mass*fraction);
       for (const [key,fraction] of Object.entries(outputs)) this._stock(key,mass*fraction);
       m.userData.actualDraw = requested ? def.power.draw * mass/requested : 0;
       m.userData.status = !this.throttle ? "NO POWER" : mass > 0 ? "RUNNING" : "AWAITING INPUT";
@@ -79,7 +79,7 @@ export class Resources {
       this.drawNow += m.userData.actualDraw;
     }
     this.netNow = this.solarNow - this.drawNow;
-    this.battery = clamp(this.battery + this.netNow * dt, 0, this.batteryCapacity);
+    this.battery = this.options?.power ? this.batteryCapacity : clamp(this.battery + this.netNow * dt, 0, this.batteryCapacity);
   }
 
   _stock(key, delta) {

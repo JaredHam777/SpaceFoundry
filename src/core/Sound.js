@@ -32,6 +32,8 @@ export class Sound {
     this.fx.connect(ctx.destination);
     this.score.connect(ctx.destination);
     this.buffers = new Map();
+    this.mainEngine=this.source("burn",0,1,true);
+    this.maneuver=this.source("maneuver",0,1,true);
     this.jet = this.source("motor", 0, 1, true);
     this.arc = this.source("torch", 0, 1, true);
     this.next = ctx.currentTime + .1;
@@ -110,7 +112,10 @@ export class Sound {
     loop.rate.setTargetAtTime(base+range*power,t,.074);
   }
 
-  thrust(amount) {
+  burn(amount) { this.drive(this.mainEngine,amount,.34,.69,.43); }
+
+  thrust(amount,lateral=0) {
+    this.drive(this.maneuver,lateral,.13,.8,.39);
     this.drive(this.jet,amount,.114,.75,.91);
   }
 

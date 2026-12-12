@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { Campaign, tech } from "../src/sim/Campaign.js";
+
+const machine=defId=>({userData:{defId}});
+const c=new Campaign({},[machine("lab")]);
+c.update(60,1);
+assert.equal(c.state.science,0);
+c.built.push(machine("survey"));
+for(let i=0;i<60;i++) c.update(1,1);
+assert.ok(c.state.science>10 && c.state.science<tech.metallurgy[1]);
+c.update(1200,1);
+assert.equal(c.rate,.75);
+assert.equal(c.state.science,250);
+assert.ok(Object.values(tech).every(t=>t[1]<=c.bank));
+c.built.push(machine("lab"));
+c.update(100,1);
+assert.equal(c.state.science,300);
+c.built.pop();
+c.update(10,1);
+assert.equal(c.state.science,300);
+assert.equal(c.rate,0);
+c.state.science=0;
+c.update(10,0);
+assert.equal(c.state.science,0);
+c.update(10,.5);
+assert.equal(c.state.science,3.75);
+console.log("Passed data dependency, early Science pacing, bank limits, power and lab removal.");

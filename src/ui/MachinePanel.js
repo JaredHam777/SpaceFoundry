@@ -1,3 +1,4 @@
+import { icon } from "./Inventory.js";
 import { getBuildable } from "../build/Buildables.js";
 
 const byId = id => document.getElementById(id);
@@ -33,7 +34,7 @@ export class MachinePanel {
     this.flows = [];
     const rows = (label, materials) => Object.entries(materials).map(([key, fraction]) => {
       const index = this.flows.push({key, fraction}) - 1;
-      return `<tr><th scope="row"><small>${label}</small>${key}</th>
+      return `<tr><th scope="row"><small>${label}</small>${icon(key)}${key}</th>
         <td id="flow-${index}"></td><td id="stock-${index}"></td></tr>`;
     }).join("");
     byId("machine-flows").innerHTML = `<table><thead><tr><th>Material</th><th>kg/min</th><th>Stock (kg)</th></tr></thead>

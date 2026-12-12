@@ -180,7 +180,7 @@ export class BuildSystem {
     this.cutaway.clear();
     if (target.parent === this.world.station) this.world.station.detach(target);
     else this.scene.remove(target);
-    this.world.campaign?.adjust(getBuildable(target.userData.defId).cost);
+    if(!this.world.campaign?.state.options?.unlimited) this.world.campaign?.adjust(getBuildable(target.userData.defId).cost);
     this.built.splice(this.built.indexOf(target),1);
     return target;
   }
@@ -280,6 +280,7 @@ export class BuildSystem {
     const box = extent(pos,half,yaw);
     const player = this.world.player?.group.position;
     if (player && box.distanceToPoint(player) < coreRadius) return "invalid";
+    if(def.id==="thruster" && player && anchor && player.clone().sub(anchor.position).dot(anchor.dir)<=0) return "invalid";
     if (def.kind === "module") return this.world.station.fits(def.id,anchor) ? "valid" : "invalid";
     if (!onSocket) return "invalid";
     for (const b of this.built) {
@@ -298,7 +299,7 @@ export class BuildSystem {
     if (!player) return "";
     const reason=this.world.campaign?.buildReason(def);
     if(reason) return reason;
-    if (external(def.id) && station.insideHull(player.group.position)) {
+    if ((external(def.id)||def.id==="thruster") && station.insideHull(player.group.position)) {
       return station.airlocks.length ? "Fly outside through an airlock" : "Build an airlock and fly outside";
     }
     if (def.kind === "machine" && !station.insideHull(player.group.position)) {
@@ -336,6 +337,7 @@ export class BuildSystem {
       this._makeHologram(!!anchor.dir.y);
     }
     this.hologram.userData.anchor = anchor;
+    if(def.id==="thruster" && anchor) this.hologram.scale.x=-(anchor.dir.x||anchor.dir.z);
     this.hologram.scale.z = anchor?.mirror ?? 1;
     if (def.kind === "module" && !anchor) this.hologram.visible = false;
     this.hologram.position.copy(pos);
@@ -370,6 +372,7 @@ export class BuildSystem {
     if (!pos || this.hologram.userData.validity === "invalid" || this._locationReason(def)) return null;
 
     const anchor = this.hologram.userData.anchor;
+    if(def.id==="thruster" && this.world.player && anchor && this._validity(pos,def,true,anchor,anchor.yaw)!=="valid") return null;
     if (def.kind === "module" && (!anchor || !this.world.station.destination(anchor,def.id).equals(pos))) return null;
     this.cutaway.clear();
     const mesh=this.install(def,pos,this.hologram.rotation.y,anchor,this.hologram.userData.vertical);

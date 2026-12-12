@@ -5,7 +5,7 @@ import { Sound } from "../src/core/Sound.js";
 import { moveCore } from "../src/world/Collision.js";
 
 for (const name of ["open","close","select","view","reset","blocked","hatch",
-                    "motor","torch","impact","build","delete"]) {
+                    "burn","maneuver","motor","torch","impact","build","delete"]) {
   const signal = synthesize(name,48000);
   let peak = 0;
   for (const value of signal) peak = Math.max(peak,Math.abs(value));

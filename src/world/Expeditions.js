@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Excavation, nearestStone } from "./Excavation.js";
 import { sites } from "../sim/Campaign.js";
 
 const v=(...a)=>new THREE.Vector3(...a);
@@ -15,12 +16,31 @@ export class Expeditions {
     this.ray=new THREE.Raycaster();
     this.beam=new THREE.Mesh(new THREE.CylinderGeometry(.023,.014,1,8),new THREE.MeshBasicMaterial({color:0x59eaff}));
     this.light=new THREE.PointLight(0xffac4d,5,3);
-    const chips=new THREE.BufferGeometry();
-    chips.setAttribute("position",new THREE.BufferAttribute(new Float32Array(108),3));
-    this.chips=new THREE.Points(chips,new THREE.PointsMaterial({size:.045,color:0xffbc48}));
-    this.effects=new THREE.Group().add(this.beam,this.chips,this.light);
+    this.effects=new THREE.Group().add(this.beam,this.light);
     this.effects.visible=false;
-    this.chips.frustumCulled=false;
+    const halo=new THREE.Mesh(new THREE.CylinderGeometry(.08,.046,1,12),
+      new THREE.MeshBasicMaterial({color:0x11ceff,transparent:true,opacity:.24,blending:THREE.AdditiveBlending,depthWrite:false}));
+    this.beam.add(halo);
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=64;
+    const ctx=canvas.getContext("2d"),g=ctx.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,"white");
+    g.addColorStop(.28,"#ffffffba");
+    g.addColorStop(1,"#ffffff00");
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,64,64);
+    const map=new THREE.CanvasTexture(canvas);
+    this.plume=new THREE.Group();
+    scene.add(this.plume);
+    this.particles=Array.from({length:54},(_,i)=>{
+      const dust=i<18;
+      const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map,depthWrite:false,
+        blending:dust?THREE.NormalBlending:THREE.AdditiveBlending,
+        color:dust?0xc7ae94:i%2?0xff942a:0xffffab,toneMapped:false}));
+      sprite.visible=false;
+      this.plume.add(sprite);
+      return {sprite,dust,age:1,velocity:v()};
+    });
     scene.add(this.effects);
     this.time=0;
     this.label=document.createElement("div");
@@ -71,8 +91,8 @@ export class Expeditions {
     this.time+=dt;
     const s=this.c.state,{station,player}=this.world;
     this.c.away=!station.insideHull(player.group.position);
-    if(s.pack && !this.c.away && station.solids.some(o=>o.id!=="airlock" && o.box.containsPoint(player.group.position))) this.c.unload();
     this.destination(s.site,dt,s.job,built);
+    if(s.site===1 && !this.stone) this.stone=new Excavation(this.rock,s.cuts);
     if(s.site===1 || s.job?.target===1) this.align(built,dt);
     this.label.hidden=!this.travelling;
     document.body.classList.toggle("travelling",this.travelling);
@@ -144,7 +164,7 @@ export class Expeditions {
   }
   guide(camera,hidden) {
     const {player,station}=this.world,s=this.c.state;
-    const home=s.pack>=59.99;
+    const home=this.c.carried>=this.c.holdLimit-.01;
     const target=home ? station.airlocks[0] : this.rock;
     const b=this.beacon;
     b.hidden=!!(hidden || !target || !this.c.away || s.site!==1 || (!home && this.hit));
@@ -164,20 +184,44 @@ export class Expeditions {
   contact(camera) {
     if(!this.c.away || this.c.state.site!==1 || this.c.state.job) return null;
     const p=this.world.player.group.position;
-    if(p.distanceTo(this.rock.position)>20) return null;
+
     this.ray.setFromCamera({x:0,y:0},camera);
-    this.ray.far=9;
+    this.ray.far=camera.position.distanceTo(p)+4.5;
     const hit=this.ray.intersectObject(this.rock,true)[0];
-    return hit && hit.point.distanceTo(p)<4.5 ? hit.point : null;
+    return hit && hit.point.distanceTo(p)<4.5 ? hit.point : nearestStone(this.rock,p,4.5);
   }
   sample(camera,held,dt) {
     const {player}=this.world, arm=player.arm;
     this.hit=this.contact(camera);
-    const active=!!(this.hit && held && this.c.state.pack<60);
+    const active=!!(this.hit && held && this.c.carried<this.c.holdLimit-1e-6);
     if(!active && this.effects.visible) arm?.reset();
     this.effects.visible=active;
-    if(!active) return;
-    this.c.mine(dt);
+    this.particles.forEach(particle=>{
+      const {sprite,dust,velocity}=particle;
+      if(particle.age>=1 && active) {
+        particle.age=Math.random()*.36;
+        sprite.position.copy(this.hit);
+        velocity.subVectors(player.group.position,this.hit).normalize()
+          .addScaledVector(v().randomDirection(),1.25).multiplyScalar(dust?.6:2.3);
+        sprite.material.rotation=Math.random()*Math.PI;
+      }
+      const age=particle.age;
+      if(!(sprite.visible=age<1)) return;
+      sprite.position.addScaledVector(velocity,dt);
+      sprite.material.opacity=(1-age)*(dust?.52:1);
+      sprite.scale.set(dust?.36+age: .052,dust?.36+age:.19,1);
+      particle.age+=dt/(dust?.92:.32);
+    });
+    if(!active) {
+      this.pending=0;
+      return;
+    }
+    this.pending=(this.pending||0)+dt;
+    if(this.pending>=.2-1e-6) {
+      const mass=this.c.mine(this.pending);
+      if(mass) this.stone.cut(this.hit,player.group.position,mass);
+      this.pending=0;
+    }
     arm?.pose(this.scene,this.hit,1,true,this.time);
     const start=arm?arm.tip.getWorldPosition(v()):player.group.position;
     const d=this.hit.clone().sub(start);
@@ -185,12 +229,6 @@ export class Expeditions {
     this.beam.scale.y=d.length();
     this.beam.quaternion.setFromUnitVectors(up,d.normalize());
     this.light.position.copy(this.hit).addScaledVector(d,-.36);
-    const p=this.chips.geometry.attributes.position;
-    for(let i=0;i<p.count;i++) {
-      const age=(this.time*3+i*.347)%1;
-      const q=v(Math.sin(i*34),Math.cos(i*11),Math.sin(i*6)).sub(d).multiplyScalar(age*.43).add(this.hit);
-      p.setXYZ(i,q.x,q.y,q.z);
-    }
-    p.needsUpdate=true;
+    this.beam.material.color.setHex(Math.sin(67*this.time)>0?0xcaffff:0x5eeaff);
   }
 }

@@ -1,0 +1,20 @@
+#launch {position:fixed;inset:0;z-index:100;background:linear-gradient(90deg,#020910fc,#06131edf 25%,transparent 75%);display:flex;align-items:center;padding:12px 5vw;overflow:auto;font:16px/1.4 system-ui;color:#e6f6ff}
+#launch section {border-left:2px solid #4bdfff;width:min(460px,90vw);padding:18px clamp(15px,3vw,44px);margin:auto 0;background:linear-gradient(90deg,#051324bc,transparent)}
+.launch-brand {display:flex;gap:16px;align-items:center;font:600 clamp(16px,2vw,25px) Consolas,monospace;letter-spacing:.13em}
+.launch-brand svg {color:#68e6ff}
+#launch-body {margin:clamp(12px,3vh,48px) 0;max-height:calc(100vh - 185px);overflow:auto;scrollbar-width:thin}
+#launch button,#launch input:not([type=checkbox]),#launch select {display:block;width:100%;color:inherit;font:inherit;letter-spacing:.03em;text-align:left;padding:13px 16px;border:1px solid #365971;background:#081929cf}
+#launch button {cursor:pointer;margin:5px 0;font-size:18px}
+#launch button:hover,#launch button:focus-visible,#launch button[data-start=begin] {border-color:#65eaff;background:#143852;box-shadow:inset 3px 0 #70edff}
+#launch small {display:block;color:#a6c2ce;font:13px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+#launch label {display:block;margin:9px 0}
+#launch input,#launch select {accent-color:#64dfff}
+#launch input[type=checkbox] {width:16px;height:16px;vertical-align:middle}
+#launch h2 {font-size:19px;margin:4px 0 16px;color:#71e2ff}
+#launch .save-row {display:grid;grid-template-columns:1fr 40px;gap:4px;overflow-wrap:anywhere}
+#launch .save-row button {padding:8px 12px;font-size:15px}
+#save-tools {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#pause #save-tools button {padding:8px;color:#acdeef;border:1px solid #41667b;background:#132e42;cursor:pointer}
+#save-status {color:#7cf4ce;font:12px Consolas}
+#pause .pause-body {overflow:auto}
+

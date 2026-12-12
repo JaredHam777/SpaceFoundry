@@ -28,6 +28,25 @@ function display(root,label,tint) {
   root.add(plane);
 }
 
+export function cargoDock() {
+  const g=new THREE.Group();
+  box(g,2.72,2.28,.68,ink,0,0,-.14);
+  for(const side of [-1,1]) {
+    box(g,.39,2.25,.65,shell,side*1.16,0,.22);
+    box(g,.24,.53,.19,gold,side*1.16,-.44,.52);
+    box(g,.11,.45,.08,0x54eaff,side*1.16,.6,.57,true);
+    box(g,1.98,.18,.45,shell,0,side*1.04,.16);
+  }
+  for(const [r,t,z,color] of [[.94,.21,.33,shell],[.83,.22,.48,ink],[.7,.08,.6,0x48efff],[.63,.09,.65,ink],[.28,.12,.72,gold]]) {
+    drum(g,r,r,t,color,0,0,z,r===.7).rotation.x=Math.PI/2;
+  }
+  for(let i=0;i<8;i++) {
+    const a=i*Math.PI/4;
+    box(g,.21,.18,.25,i%2?gold:shell,Math.sin(a)*.81,Math.cos(a)*.81,.64).rotation.z=-a;
+  }
+  return g;
+}
+
 export function terminal(title) {
   const g=new THREE.Group();
   box(g,2.85,1.9,1,shell,0,0,0);
@@ -113,10 +132,16 @@ export function exteriorUnit(id) {
     m.rotation.x=Math.PI/2;
     return m;
   };
-  ring(.55,3.5,ink,-3.25);
-  for(const z of [-4.5,-3.9,-2.8,-1.7]) ring(.79,.23,shell,z);
+
   if(id==="thruster") {
-    box(g,1.25,3.25,1.8,ink,0,0,-1.05);
+    for(const [x,r,w,c] of [[1.94,4,.59,ink],[1.58,3.91,.23,shell],[1.39,3.58,.14,gold],[1.22,3.43,.22,ink],[1,3.05,.35,shell],[.72,2.64,.4,ink]]) {
+      drum(g,r,r,w,c,x,0,0).rotation.z=Math.PI/2;
+    }
+    for(let i=0;i<16;i++) {
+      const a=i*Math.PI/8;
+      const rib=box(g,.58,.72,.3,i%4===0?gold:ink,1.18,Math.cos(a)*3.45,Math.sin(a)*3.45);
+      rib.rotation.x=a;
+    }
     for(const y of [-1.05,1.05]) {
       const pod=new THREE.Group();
       g.add(pod);
@@ -143,6 +168,8 @@ export function exteriorUnit(id) {
       }
     }
   } else {
+    ring(.55,3.5,ink,-3.25);
+    for(const z of [-4.5,-3.9,-2.8,-1.7]) ring(.79,.23,shell,z);
     ring(1.16,2.85,ink,-.48);
     for(const z of [-1.8,-1.35,-.8,.35,.88]) ring(1.24,.19,gold,z);
     const shaft=ring(.45,1,shell,1.4);shaft.name="piston";

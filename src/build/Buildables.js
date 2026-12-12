@@ -10,7 +10,7 @@ import furnaceUrl from "../../assets/models/alloy_furnace.glb?url";
 import kilnUrl from "../../assets/models/kiln.glb?url";
 import assemblerUrl from "../../assets/models/assembler.glb?url";
 
-import { terminal, specialist, exteriorUnit } from "../world/SpecialBays.js";
+import { cargoDock, terminal, specialist, exteriorUnit } from "../world/SpecialBays.js";
 
 const loader = new GLTFLoader();
 const [drill, smelter, electrolyzer, furnace, kiln, assembler] = await Promise.all(
@@ -123,12 +123,15 @@ BUILDABLES.console = {
   description:"Station navigation and orbital transfers. Press T to access remotely."
 };
 
+BUILDABLES.dock={...BUILDABLES.console,id:"dock",name:"Cargo Dock",makeMesh:cargoDock,
+  description:"Plug into station storage to unload asteroid samples or take supplies aboard the drone."};
+
 for(const [id,name,description] of [
   ["freight","Freight Terminal","Order supplies from Earth with credits."],
   ["industry","Industry Terminal","Manage inventory, factory lines and the mounted drill."]
 ]) BUILDABLES[id]={...BUILDABLES.console,id,name,description,makeMesh:()=>terminal(name)};
 for(const [id,name,cost,description] of [
-  ["thruster","Thruster Pod",{steel:25,aluminum:15},"Twin ion engines. Required with a Transfer Drive for every burn."],
+  ["thruster","Thruster Pod",{steel:25,aluminum:15},"Cap an end window from outside. Build a junction first to leave room for expansion."],
   ["auger","Asteroid Drill",{steel:28,aluminum:12},"Deploy at Kestrel from the Industry Terminal. Retract before departure."]
 ]) BUILDABLES[id]={id,name,cost,description,kind:"module",category:id==="auger"?"Production":"Power",
   half:moduleHalfSize(id),snapTo:["anchor"],power:id==="auger"?{draw:18000}:null,makeMesh:()=>exteriorUnit(id)};

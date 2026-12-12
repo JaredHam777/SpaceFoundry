@@ -42,16 +42,18 @@ export class Campaign {
   constructor(stock,built) {
     this.r = stock;
     this.built = built;
-    this.state = {site:0, flags:{}, learned:{}, data:0, science:0,pack:0,drilling:false, bases:{}, flight:null, job:null, loads:0};
+    this.state = {site:0, flags:{}, learned:{}, data:0, science:0,inventory:{},cuts:[],drilling:false, bases:{}, flight:null, job:null, loads:0};
     this.rate = this.stream = 0;
   }
   count(id) { return this.built.filter(m=>m.userData.defId===id && !m.userData.paused).length; }
   missing(cost) {
+    if(this.state.options?.unlimited) return '';
     const need = Object.entries(cost).filter(([k,v])=>this.r[k]+1e-8<v)
       .map(([k,v])=>Math.ceil(v-this.r[k])+" "+k);
     return need.length ? "Need "+need.join(", ") : "";
   }
   adjust(cost,sign=1) {
+    if(this.state.options?.unlimited && sign<0) return;
     for(const [k,v] of Object.entries(cost)) this.r[k]=Math.max(0,this.r[k]+sign*v);
     this.feedback?.(Object.fromEntries(Object.entries(cost).map(([k,v])=>[k,v*sign])));
   }
@@ -60,24 +62,40 @@ export class Campaign {
     const gates={carbon:f.mined,glass:l.metallurgy,components:l.fabrication,
       hydrogen:l.chemistry,oxygen:l.chemistry,ilmenite:f.sample,ceramic:l.sintering,
       shielding:l.transfer,helium:f.jovian,coolant:l.cryogenics,ice:f.ice};
-    return !(key in gates) || !!gates[key];
+    return this.state.options?.technology || !(key in gates) || !!gates[key];
   }
   visibleTech(key) {
     return !!this.state.learned[key] || tech[key][2].every(k=>this.state.learned[k]);
   }
+  get holdLimit() { return 60; }
+  get carried() { return Object.values(this.state.inventory).reduce((a,b)=>a+b,0); }
   mine(dt) {
     const s=this.state;
-    if(s.site!==1 || s.job || s.pack>=60) return;
-    s.pack=Math.min(60,s.pack+12*dt);
+    if(s.site!==1 || s.job) return 0;
+    const mass=Math.max(0,Math.min(this.holdLimit-this.carried,12*dt));
+    if(mass) s.inventory.regolith=(s.inventory.regolith||0)+mass;
+    return mass;
+  }
+  withdraw(key) {
+    if(!this.count("dock") || this.away || !stockKeys.includes(key) || !this.discovered(key)) return;
+    const mass=Math.floor(Math.min(10,this.holdLimit-this.carried,this.r[key]));
+    if(mass<1) return;
+    const bag=this.state.inventory;
+    bag[key]=(bag[key]||0)+mass;
+    this.r[key]-=mass;
+    this.feedback?.({[key]:-mass});
   }
   unload() {
-    const s=this.state, mass=Math.floor(s.pack);
-    if(!mass) return;
-    s.pack=0;
-    const ore=Math.ceil(mass*.85), carbon=Math.floor(mass*.05);
-    this.adjust({ore,carbon,silicon:mass-ore-carbon,money:mass*4});
-    s.flags.mined=true;
-    s.loads++;
+    if(!this.count("dock") || this.away || !this.carried) return;
+    const s=this.state,{regolith=0,...cargo}=s.inventory;
+    if(regolith) {
+      for(const [k,f] of Object.entries({ore:.85,carbon:.05,silicon:.10,money:4}))
+        cargo[k]=(cargo[k]||0)+regolith*f;
+      s.flags.mined=true;
+      s.loads++;
+    }
+    this.adjust(cargo);
+    s.inventory={};
   }
   locked(id) {
     const key=requirements[id];
@@ -217,8 +235,17 @@ export class Campaign {
     const remote=Object.values(s.bases).reduce((sum,i)=>sum+(i===1?2:1),0);
     this.stream=power*this.count("survey")*(.5+s.site*.25)+remote*(s.learned.relay?2:1);
     s.data+=dt*this.stream;
-    this.rate=power*this.count("lab")*Math.min(6,Math.sqrt(s.data/40));
-    s.science+=dt*this.rate;
+    const labs=this.count("lab");
+    this.bank=250+50*Math.max(0,labs-1);
+    this.rate=s.science>=this.bank ? 0 : power*Math.sqrt(labs)*Math.min(.75,.055*Math.sqrt(s.data));
+    s.science+=Math.min(dt*this.rate,Math.max(0,this.bank-s.science));
+    if(s.guide) {
+      const line=this.built.find(m=>["drill","smelter"].includes(m.userData.defId));
+      if(line?.userData.throughput>0) {
+        s.produced=(s.produced||0)+line.userData.throughput*dt/60;
+        if(s.produced>=1) s.guide=0;
+      }
+    }
     if(this.count("observatory")) s.flags.complete=true;
   }
   objective() {
@@ -226,10 +253,12 @@ export class Campaign {
     if(s.flags.complete) return "Campaign complete • Europa observatory online";
     if(s.flight) return "Surface link active • deploy, sample and return";
     if(s.job) return s.job.title+" • "+Math.ceil(s.job.left)+" s";
-    if(s.pack>=1) return "Return through the airlock to unload";
+    if(s.inventory.regolith) return this.away?"Return through the airlock":this.count("dock")?"Connect to Cargo Dock • unload regolith":"Mount a Cargo Dock on an interior wall";
+    if(s.options?.creative && s.options.technology) return "Creative • build freely or choose a flight";
     if(!s.site) {
       if(!this.count("airlock")) return "Build an Airlock at an end window";
-      if(!this.count("thruster")) return "Exit via airlock • mount Thruster Pod outside";
+      if(!this.count("junction") && !this.station?.solids.some(o=>o.section.userData.retrofit)) return "Add a Junction before capping an end with thrusters";
+      if(!this.count("thruster")) return "Exit airlock • mount Thruster Pod on an end window";
       return this.count("drive")?"Dispatch the station to Kestrel":"Build Transfer Drive at an end window";
     }
     if(!s.flags.mined) return "Fly outside to Kestrel • hold Interact to mine";

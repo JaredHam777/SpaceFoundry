@@ -1,3 +1,4 @@
+import { icon } from "./Inventory.js";
 import { BUILDABLES } from "../build/Buildables.js";
 
 const icons = {
@@ -21,7 +22,8 @@ const descriptions = {
 
 export function placementTarget(def) {
   if (def.id === "hull_segment") return "End window or junction floor / ceiling";
-  if (["solar_panel","thruster","auger"].includes(def.id)) return "Outside only · Side mount";
+  if(def.id==="thruster") return "Outside only · Aim at an end window";
+  if (["solar_panel","auger"].includes(def.id)) return "Outside only · Side mount";
   if (def.specialist || def.id === "junction" || def.id === "airlock") return "End window";
   return "Inside only · Free wall socket";
 }
@@ -136,7 +138,7 @@ export class BuildMenu {
     this.highlighted = item;
     const power = item.power;
     const cost = Object.entries(item.cost).map(([name,amount]) =>
-      `<div class="catalog-material ${this.campaign && this.campaign.r[name]+1e-8<amount?"missing":""}"><span>${name}</span><strong>${this.campaign?Math.floor(this.campaign.r[name])+' / ':''}${amount} kg</strong></div>`).join("");
+      `<div class="catalog-material ${this.campaign && !this.campaign.state.options?.unlimited && this.campaign.r[name]+1e-8<amount?"missing":""}"><span>${icon(name)}${name}</span><strong>${this.campaign?.state.options?.unlimited?"∞ / ":this.campaign?Math.floor(this.campaign.r[name])+' / ':''}${amount} kg</strong></div>`).join("");
     this.info.innerHTML = `
       <img alt="" src="${import.meta.env.BASE_URL}catalog/${item.art??item.id}.webp">
       <h3>${item.name}</h3>

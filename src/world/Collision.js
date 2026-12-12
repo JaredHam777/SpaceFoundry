@@ -13,18 +13,18 @@ const contacts = new WeakMap();
 
 // Reuse the geometry index across repeated bays. Only actual installed meshes
 // participate, including transparent windows and closed hatch leaves.
+export function treeFor(geometry) {
+  if(!trees.has(geometry)) trees.set(geometry,new MeshBVH(geometry,{indirect:true}));
+  return trees.get(geometry);
+}
+
 function nearestDepth(mesh, position) {
   const {geometry, matrixWorld} = mesh;
   local.copy(position).applyMatrix4(inverse.copy(matrixWorld).invert());
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   // Station modules and machines are rigid, occasionally reflected.
   if (geometry.boundingBox.distanceToPoint(local)>radius) return 0;
-  let tree = trees.get(geometry);
-  if (!tree) {
-    tree = new MeshBVH(geometry,{indirect:true});
-    trees.set(geometry,tree);
-  }
-  if (!tree.closestPointToPoint(local,hit,0,radius)) return 0;
+  if (!treeFor(geometry).closestPointToPoint(local,hit,0,radius)) return 0;
   contact.subVectors(position,hit.point.applyMatrix4(matrixWorld));
   return radius-contact.length();
 }
@@ -39,7 +39,7 @@ export function moveCore(position,velocity,dt,station,built) {
   const travel = velocity.length()*dt;
   nearby.length = 0;
   const addMesh = mesh => { if (mesh.isMesh && !mesh.userData.trim) nearby.push(mesh); };
-  if(station.asteroid?.visible && station.asteroid.position.distanceTo(position)<20) station.asteroid.traverse(addMesh);
+  if(station.asteroid?.visible) station.asteroid.traverse(addMesh);
   // Use the section bounds only to narrow the search. Testing the actual
   // triangles keeps interior passageways open and also works outside the hull.
   for (const {section,box} of station.solids) {

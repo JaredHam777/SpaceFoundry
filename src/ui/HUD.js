@@ -1,3 +1,4 @@
+import { icon } from "./Inventory.js";
 /**
  * Thin wrapper around the DOM HUD. Keeps all element lookups in one place so the
  * markup can move without touching the sim.
@@ -19,6 +20,8 @@ export class HUD {
       steel: document.getElementById("hud-steel"),
       prompt: document.getElementById("hud-prompt"),
     };
+    for(const key of ["money","science","water","fuel","ore","processor","aluminum","iron","steel"])
+      document.getElementById("hud-"+key).previousElementSibling.insertAdjacentHTML("afterbegin",icon(key));
     this._lastPrompt = null;
   }
 
@@ -81,4 +84,3 @@ function fmtMass(kg) {
 function fmtMoney(cr) {
   return Math.round(cr).toLocaleString() + " cr";
 }
-

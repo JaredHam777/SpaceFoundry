@@ -1,0 +1,98 @@
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict");
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
+  try {
+    const page=await browser.newPage({viewport:{width:1200,height:760},deviceScaleFactor:process.env.UI_SHOTS?1:.45});
+    page.setDefaultTimeout(90000);
+    const errors=[];
+    page.on("pageerror",e=>{errors.push(e.message);console.error(e.stack);});
+    const shot=async name=>{if(process.env.UI_SHOTS) await page.screenshot({path:"previews/"+name+".png"})};
+    const click=action=>page.locator('[data-start="'+action+'"]').click();
+    const ready=()=>page.waitForFunction(()=>window.__OF__?.player.arm);
+    await page.goto(process.env.TEST_URL||"http://127.0.0.1:5198/SpaceFoundry/");
+    await page.locator("#launch").waitFor();
+    await shot("launch");
+    await click("new");
+    await click("begin");
+    await ready();
+    await shot("intro");
+    await page.evaluate(()=>{
+      const {build:b,camera,player}=__OF__;
+      function attach(id,x,z) {
+        camera.position.set(x,0,0);player.group.position.copy(camera.position);
+        camera.lookAt(x,-.35,z);camera.updateMatrixWorld();
+        b.select(id);b.update();
+        if(!b.commit())throw Error(b.result.reason||id);
+        b.clear();
+      }
+      attach("drill",2,3);
+      attach("dock",-2,-3);
+      __OF__.flightView.setHeading(0);
+    });
+    await page.waitForFunction(()=>__OF__.campaign.state.guide===0);
+    assert.ok(await page.evaluate(()=>__OF__.resources.aluminum>190));
+    await page.keyboard.press("e");
+    await page.waitForSelector('[data-order="take/iron"]');
+    await page.locator('[data-order="take/iron"]').click();
+    assert.equal(await page.evaluate(()=>__OF__.campaign.carried),10);
+    await page.keyboard.press("e");
+    await page.keyboard.press("p");
+    page.once("dialog",d=>d.accept("Backup"));
+    await page.locator("#save-copy").click();
+    await page.locator("#to-menu").click();
+    await click("creative");
+    await page.locator('[name="technology"]').uncheck();
+    assert.equal(await page.locator('[name="site"] option:disabled').count(),3);
+    await page.locator('[name="technology"]').check();
+    await page.locator('[name="site"]').selectOption("1");
+    await page.locator('[name="instant"]').check();
+    await shot("creative");
+    await click("begin");
+    await ready();
+    const distance=await page.evaluate(()=>{
+      const {campaign:c,resources:r,expedition:e,player,flightView}=__OF__;
+      if(c.missing({steel:5000}) || !c.state.learned.deep || r.battery!==r.batteryCapacity) throw Error("creative");
+      const origin=e.rock.position.clone();
+      origin.z+=20;
+      origin.x+=4;
+      e.ray.set(origin,origin.clone().set(0,0,-1));
+      e.ray.far=50;
+      const point=e.ray.intersectObject(e.rock,true)[0].point;
+      player.group.position.copy(point);player.group.position.z+=3;
+      flightView.setHeading(0);
+      return point.z;
+    });
+    await page.waitForFunction(()=>__OF__.expedition.hit);
+    await page.keyboard.down("e");
+    await page.waitForFunction(()=>__OF__.campaign.state.cuts.length>=2);
+    await shot("mining-first");
+    await page.keyboard.press("v");
+    await page.waitForFunction(()=>__OF__.player.group.visible);
+    await shot("backpack");
+    await page.keyboard.up("e");
+    await page.waitForFunction(()=>!__OF__.expedition.effects.visible);
+    const saved=await page.evaluate(()=>{
+      const {campaign:c,checkpoint,expedition:e}=__OF__;
+      checkpoint();
+      return [c.carried,c.state.cuts.length,e.hit?.z];
+    });
+    assert.ok(saved[1]>1 && distance>0);
+    await page.reload();
+    await click("continue");
+    await ready();
+    await page.waitForFunction(()=>__OF__.expedition.hit);
+    assert.deepEqual(await page.evaluate(()=>[__OF__.campaign.carried,__OF__.campaign.state.cuts.length,__OF__.expedition.hit.z]),saved);
+    await page.reload();
+    await click("load");
+    assert.equal(await page.locator(".save-row").count(),3);
+    page.once("dialog",d=>d.accept());
+    await page.locator(".save-row").filter({hasText:"Backup"}).locator('[aria-label="Delete save"]').click();
+    assert.equal(await page.locator(".save-row").count(),2);
+    await page.locator(".save-row").last().locator("button").first().click();
+    await ready();
+    assert.equal(await page.evaluate(()=>__OF__.campaign.carried),10);
+    assert.deepEqual(errors,[]);
+    console.log("Passed first production, dock connection, creative rules, mining, persistent cuts and named saves.");
+  } finally {await browser.close();}
+})();
