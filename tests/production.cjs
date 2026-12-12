@@ -66,9 +66,12 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => {
       const {resources:r,build,orbit} = __OF__;
       r.ore = .1;
-      const initial = r.aluminum;
+      const initial = r.aluminum,iron=r.iron;
       r.update(1,orbit,build.built);
-      if (r.ore !== 0 || Math.abs(r.aluminum-initial-.045)>1e-6) throw Error("Stock overdraft");
+      // Auto divides the final 100 g in proportion to the .8 and 1 kg/s lines.
+      const separator=(r.aluminum-initial)/.45, smelter=(r.iron-iron)/.7;
+      if (r.ore !== 0 || Math.abs(separator+smelter-.1)>1e-6 || Math.abs(separator/smelter-.8)>1e-6)
+        throw Error("Final stock was not split at rated demand");
       r.update(1,orbit,build.built);
       if (build.built.some(m => m.userData.actualDraw)) throw Error("Idle machine draw");
     });

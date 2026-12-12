@@ -13,7 +13,7 @@ export function inputGroups(lines) {
 export function shares(group,key) {
   const weights=group.map(l=>l.machine.userData.weights?.[key]??l.demand);
   const total=weights.reduce((a,b)=>a+b,0);
-  return weights.map(w=>total?w/total:0);
+  return weights.map(w=>total?w/total:1/group.length);
 }
 
 export function setShare(group,key,index,delta) {

@@ -32,7 +32,7 @@ def jacket():
             k.box(m,(x,-r*sin(a),r*cos(a)),(w,h,d),edge,(a,0,0))
         for j,x in enumerate((-3,-1,1,3)):
             arc('rim' if (i+j*3)%13==0 else 'ceramic',x,1.965,4.135,a,tau/18-.006)
-            if (i+j)%4==0:
+            if (i,j) in ((1,2),(8,0),(15,1)):
                 panel('iron',x,4.151,1.31,.76,.075)
                 panel('rim',x,4.20,1.2,.67,.054)
                 for n in range(6):
@@ -40,15 +40,27 @@ def jacket():
             else:
                 for dx in (-.88,.88):
                     panel('iron',x+dx,4.145,.071,.075,.036,0)
-            if (i+j)%6==0:
+            if (i*3+j)%17==0:
                 panel('amber',x+.74,4.15,.081,.68,.037)
-        for x in (-3.82,0,3.82):
+        for x in (-3.82,3.82):
             panel('iron',x,4.17,.265,1.51,.136)
             panel('rim',x,4.25,.205,1.46,.075)
             panel('rubber',x,4.29,.13,.34,.05)
             if i%3==0:
                 panel('lamp',x,4.33,.098,.24,.036)
-        if i%3==0:
+        if i in (3,13):
+            # Recessed service trays break up the continuous ceramic skin.
+            panel('iron',-.74,4.15,2.96,1.11,.11,.045)
+            panel('rubber',-.74,4.215,2.74,.94,.035)
+            a-=.051
+            for j in range(3):
+                panel('copper' if j else 'rim',-.74,4.268,2.42,.09,.1,.03)
+                a+=.051
+            a-=.102
+            for x in (-1.8,-.3,.23):
+                panel('rim',x,4.30,.11,.73,.11,.025)
+            panel('lamp',.41,4.304,.08,.36,.055)
+        if i in (7,11):
             panel('iron',0,4.21,7.99,.21,.23)
             panel('amber',0,4.345,7.97,.079,.054)
     k.export('jacket',(0,20,0))

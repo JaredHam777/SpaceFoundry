@@ -14,6 +14,7 @@ for(const order of [lines,[b,a]]) {
 }
 setShare(group,"ore",0,-1);
 assert.equal(allocate(lines,{ore:10},{},1).get(a.machine),0);
+assert.equal(allocate([a],{ore:10},{},1).get(a.machine),.8);
 assert.equal(allocate(lines,{ore:10},{ore:10},1).get(b.machine),0);
 setShare(group,"ore",0,.5);
 assert.deepEqual(shares(group,"ore"),[.5,.5]);

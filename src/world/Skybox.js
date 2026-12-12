@@ -10,7 +10,8 @@ export function createSkybox() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      uTime: { value: 0 },
+      sunDir:{value:new THREE.Vector3()},
+      strength:{value:1},
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -21,7 +22,8 @@ export function createSkybox() {
     `,
     fragmentShader: /* glsl */`
       varying vec3 vDir;
-      uniform float uTime;
+      uniform vec3 sunDir;
+      uniform float strength;
 
       float hash(vec3 p) {
         p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -55,6 +57,14 @@ export function createSkybox() {
         vec3 starCol = mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.9, 0.75), noise(d * 90.0));
 
         vec3 col = vec3(0.0) + nebul + starCol * stars;
+        // Angular disc and optical bloom follow the same direction as the shadow light.
+        float r=length(d-sunDir);
+        float disc=1.-smoothstep(.014,.016,r);
+        float rim=exp(-r*66.)*1.6+exp(-r*12.)*.26;
+        vec3 axis=normalize(cross(sunDir,vec3(0.,1.,0.)));
+        float angle=atan(dot(d,axis),dot(d,cross(axis,sunDir))+1e-7);
+        float rays=pow(abs(cos(6.*angle)),32.)*exp(-r*26.)*.55;
+        col+=strength*(vec3(1.,.69,.38)*(rim+rays)+vec3(1.25)*disc);
         gl_FragColor = vec4(col, 1.0);
       }
     `,

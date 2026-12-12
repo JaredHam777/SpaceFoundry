@@ -37,10 +37,10 @@ const assert = require("node:assert/strict");
 
       pos.set(-8,0,0);
       fly(40);
-      check(pos.x>11 && pos.x<11.5 && velocity.x<0 && velocity.x>=-1,"Window tunneling");
+      check(pos.x>12.75 && pos.x<13 && velocity.x<0 && velocity.x>=-1,"Window tunneling");
       pos.set(20,0,0);
       fly(-20);
-      check(pos.x>12.5 && pos.x<13,"Window failed from outside");
+      check(pos.x>14 && pos.x<14.2,"Window failed from outside");
       pos.set(0,0,0);
       fly(0,-10);
       check(pos.y<-2.8 && pos.y>-3.5,"Walkway or shell");

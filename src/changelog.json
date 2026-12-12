@@ -1,5 +1,15 @@
 [
   {
+    "id": "0.8.0",
+    "date": "2026-12-11",
+    "title": "A new view from orbit",
+    "changes": [
+      "Look through domed observation windows at the sun. Its position follows the station’s lighting and solar cycle.",
+      "Follow colored hull markings, lighter wall panels and illuminated strips through redesigned bays and rounded junctions.",
+      "A lone production line resumes at full speed if you pause the machine that had all of its feed."
+    ]
+  },
+  {
     "id": "0.7.2",
     "date": "2026-12-11",
     "title": "Production controls",
@@ -7,7 +17,8 @@
       "Use the Industry Terminal to choose how machines split an input such as ore. Choose Auto to restore normal speeds.",
       "Protect materials from automatic consumption so you can save up for construction or launches.",
       "The drone rebounds slightly from hard impacts."
-    ]
+    ],
+    "commit": "e819039"
   },
   {
     "id": "0.7.1",

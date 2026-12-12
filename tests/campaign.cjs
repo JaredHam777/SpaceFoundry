@@ -162,6 +162,10 @@ function play() {
   check(c.state.flags.complete,"campaign end");
   for(const id of ["storage","cargo","relay"]) research(id);
   check(c.capacity()===60 && r.batteryCapacity===15000000 && c.count('hangar'),"upgrades");
+  mission.show("Industry");
+  mission.order("protect","ore");
+  mission.order("more","ore","0");
+  mission.close();
   checkpoint();
   return {count:b.built.length,credits:r.money,archive:c.state.data};
 }
@@ -187,6 +191,8 @@ function play() {
     await page.locator('[data-start="continue"]').click({timeout:90000});
     await page.waitForFunction(()=>window.__OF__,null,{timeout:60000});
     assert.deepEqual(await page.evaluate(()=>[__OF__.campaign.state.flags.complete,__OF__.build.built.length,__OF__.campaign.state.site]),[true,result.count,4]);
+    assert.equal(await page.evaluate(()=>__OF__.resources.reserve.ore),5);
+    assert.ok(await page.evaluate(()=>__OF__.build.built.some(m=>m.userData.weights?.ore>0)));
     await page.keyboard.press("t");
     assert.equal(await page.locator("#mission nav").count(),0);
     await page.evaluate(()=>__OF__.mission.show("Research"));

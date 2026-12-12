@@ -81,12 +81,19 @@ def bay(vertical=False):
             box(m,(x,-sin(a)*r,cos(a)*r),(w,h,d),edge,(a,0,0))
         strip('rubber',0,3.97,8,1.06,.14)
         for x in (-3,-1,1,3):
-            strip('iron' if i%3 else 'rim',x,3.88,1.96,1.01,.085,.025)
-            if i in (0,1,23,2,22,9,15):
+            strip('iron' if 10<=i<=14 else 'ceramic' if i%4 or x<0 else 'rim',x,3.88,1.965,1.0,.107,.045)
+            if i in (2,22,9,15) and x==-1:
+                strip('rim',x,3.812,1.64,.78,.06,.026)
+                strip('ceramic',x,3.765,1.50,.66,.05,.02)
+                strip('iron',x+.56,3.73,.105,.25,.04,.012)
+            if i in (1,23):
+                strip('iron',x,3.81,1.93,.16,.09,.022)
+                strip('ice',x,3.75,1.85,.058,.044,.01)
+            if i in (11,13) and x in (-3,1):
                 strip('rubber',x,3.826,1.36,.43,.04)
                 for j in range(8):
                     strip('iron',x-.56+j*.16,3.798,.09,.39,.03)
-        for x in (-3.91,0):
+        for x in (-3.91,):
             strip('rubber',x,3.77,.18,1.04,.30)
             strip('rim',x,3.61,.24,.967,.06,.018)
             strip('iron',x,3.574,.13,.79,.025)
@@ -96,7 +103,7 @@ def bay(vertical=False):
             for x in (-2,2):
                 strip('rubber',x,3.73,1.85,.52,.23,.045)
                 strip('rim',x,3.59,1.64,.36,.08,.025)
-                strip('lamp',x,3.54,1.52,.22,.035)
+                strip('lamp' if i in (3,21) else 'ice',x,3.54,1.52,.14,.035)
                 for dx in (-.55,0,.55):
                     strip('iron',x+dx,3.507,.037,.33,.04)
     for s in (-1,1):
@@ -109,7 +116,7 @@ def bay(vertical=False):
         for x in (-2,2):
             start = len(k.vertices)
             box('rubber',(x,s*3.51,-.35),(3.52,.32,2.94),.13)
-            box('iron',(x,s*3.34,-.35),(3.29,.12,2.69),.085)
+            box('ceramic' if x*s<0 else 'rim',(x,s*3.34,-.35),(3.29,.12,2.69),.085)
             for dx in (-1.46,1.46):
                 box('rim',(x+dx,s*3.23,-.35),(.14,.16,2.56),.025)
                 for z in (-1.42,.72):
@@ -118,7 +125,7 @@ def bay(vertical=False):
                 box('rubber',(x,s*3.23,z),(2.76,.12,.18))
                 for dx in (-1,0,1):
                     box('rim',(x+dx,s*3.15,z),(.31,.06,.1))
-            for m,r,y in [('rubber',.66,3.22),('rim',.53,3.16),('iron',.47,3.12),
+            for m,r,y in [('rubber',.66,3.22),('amber' if x*s<0 else 'rim',.53,3.16),('iron',.47,3.12),
                           ('rubber',.32,3.07),('ice',.21,3.04),('iron',.17,3.02)]:
                 cyl(m,(x,s*y,-.35),r,.09,'y',8)
             if vertical:

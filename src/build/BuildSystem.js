@@ -237,7 +237,7 @@ export class BuildSystem {
   }
 
   /** Snap a point to the build grid, plus to sockets when close. */
-  _snap(point) {
+  _snap(point,object) {
     const g = this.grid;
     const snapped = new THREE.Vector3(
       Math.round(point.x / g) * g,
@@ -251,6 +251,7 @@ export class BuildSystem {
       const anchors = this.world.station.anchors(def.id);
       const anchor = anchors.find(a => {
         if (!hull) return a.position.distanceTo(point) < 2.4;
+        if(object?.parent===a.frame) return true;
         if (a.throat) {
           const radial = Math.hypot(point.x-a.position.x,point.z-a.position.z);
           return radial <= a.throatRadius &&
@@ -332,7 +333,7 @@ export class BuildSystem {
     }
     this.hologram.visible = true;
 
-    const { pos, onSocket, yaw, anchor } = this._snap(hit.point);
+    const { pos, onSocket, yaw, anchor } = this._snap(hit.point,hit.object);
     if (anchor && def.id === "hull_segment" && !!anchor.dir.y !== this.hologram.userData.vertical) {
       this._makeHologram(!!anchor.dir.y);
     }

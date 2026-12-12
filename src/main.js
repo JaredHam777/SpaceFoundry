@@ -78,6 +78,7 @@ if (view === "exterior") {
 
 // --- Systems ---
 const orbit = new OrbitClock();
+skybox.material.uniforms.sunDir.value=orbit.sunDir;
 if (view === "mining") {
   const { createMiningPreview } = await import("./world/MiningPreview.js");
   scene.add(finishHardware(await createMiningPreview(orbit.sunDir)));
@@ -582,6 +583,7 @@ function frame() {
   expedition.update(dt,installed);
   const bounds = station.userData.bounds;
   const focus = THREE.MathUtils.clamp(player.group.position.x, bounds.min.x+12, bounds.max.x-12);
+  skybox.material.uniforms.strength.value=orbit.solarFactor;
   sun.target.position.set(focus, THREE.MathUtils.clamp(player.group.position.y,bounds.min.y,bounds.max.y), THREE.MathUtils.clamp(player.group.position.z, bounds.min.z, bounds.max.z));
   sun.position.copy(sun.target.position).addScaledVector(orbit.sunDir, 65);
   sun.intensity = 3.7 * orbit.solarFactor;

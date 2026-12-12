@@ -86,7 +86,8 @@ export class Resources {
 
   _stock(key, delta) {
     if (delta === undefined) return this[key] || 0;
-    this[key] = Math.max(0, (this[key] || 0) + delta);
+    const value=(this[key]||0)+delta;
+    this[key]=value<1e-10?0:value;
   }
 }
 

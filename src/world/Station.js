@@ -1,7 +1,7 @@
 import { airlockControl, updateAirlock } from "./Airlock.js";
 export { createAirlock } from "./Airlock.js";
 import { moveCore, radius as coreRadius } from "./Collision.js";
-import { createJacket, createWing } from "./Exterior.js";
+import { createJacket, createWing, paintBay } from "./Exterior.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import bayUrl from "../../assets/models/habitat_bay.glb?url";
@@ -34,20 +34,24 @@ function plug() {
   return plate;
 }
 
+const domeDepth=r=>1.48*(1-(r/3.96)**2);
 function viewport() {
   const frame = new THREE.Group();
   const alloy = new THREE.MeshStandardMaterial({ color: 0x8493a6, metalness: .52 });
   const seal = new THREE.MeshStandardMaterial({ color: 0x202834 });
-  for (const radius of [1.78, 1.93, 3.77, 3.96]) {
+  for (const radius of [1.45, 1.59, 3.77, 3.96]) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, .085, 20, 128), alloy);
     ring.rotation.y = Math.PI / 2;
+    ring.position.x=domeDepth(radius);
     frame.add(ring);
   }
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(.22, 2, .14), seal);
-    spoke.rotation.x = a;
-    spoke.position.set(0, 2.82 * Math.cos(a), 2.82 * Math.sin(a));
+    const curve=Array.from({length:17},(_,j)=>{
+      const r=1.58+2.3*j/16;
+      return new THREE.Vector3(domeDepth(r),r*Math.cos(a),r*Math.sin(a));
+    });
+    const spoke=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curve),20,.093,10),seal);
     frame.add(spoke);
   }
   // Dead-end receivers leave with the viewport when a new segment snaps on.
@@ -68,10 +72,23 @@ function viewport() {
     new THREE.MeshStandardMaterial({ color: 0x7f8791, metalness: .48, side: THREE.DoubleSide }));
   flange.rotation.y = Math.PI / 2;
   frame.add(flange);
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(3.96, 128),
-    new THREE.MeshBasicMaterial({ color: 0x589ada, transparent: true, opacity: .09,
-      side: THREE.DoubleSide, depthWrite: false }));
-  glass.rotation.y = Math.PI / 2;
+  const geo=new THREE.RingGeometry(0,3.96,96,24);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++) p.setZ(i,domeDepth(Math.hypot(p.getX(i),p.getY(i))));
+  geo.computeVertexNormals();
+  const glass=new THREE.Mesh(geo,new THREE.MeshPhongMaterial({
+    color:0x6daeff,specular:0xffffff,shininess:95,transparent:true,opacity:.14,
+    side:THREE.DoubleSide,depthWrite:false
+  }));
+  glass.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+      float grazing=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),3.);
+      diffuseColor.a+=.38*grazing;
+      outgoingLight+=vec3(.37,.68,1.)*grazing;
+      #include <opaque_fragment>
+    `);
+  };
+  glass.rotation.y=Math.PI/2;
   frame.add(glass);
   return frame;
 }
@@ -287,6 +304,7 @@ class Station extends THREE.Group {
     } else if (vertical) {
       frame.rotation.z = Math.PI/2;
     }
+    if(!throat) frame.scale.x=dir.x||dir.y||dir.z;
     frame.position.copy(position);
     frame.rotation.y = yaw;
     this.add(frame);
@@ -321,6 +339,7 @@ class Station extends THREE.Group {
   }
 
   installBay(section,center,yaw) {
+    paintBay(section,center);
     section.position.copy(center);
     section.rotation.y = yaw;
     if (section.userData.vertical) {
@@ -446,6 +465,12 @@ class Station extends THREE.Group {
   }
 
   insideHull(position) {
+    for(const end of [...this.ends,...this.verticalEnds]) {
+      if(end.throat || end.engine || end.position.distanceToSquared(position)>16) continue;
+      const delta=position.clone().sub(end.position);
+      const axial=delta.dot(end.dir);
+      if(axial>=0 && axial<domeDepth(delta.addScaledVector(end.dir,-axial).length())) return true;
+    }
     return this.solids.some(({section,id,box}) => {
       if (id==="thruster" || external(id) || !box.containsPoint(position)) return false;
       // The corners of the broad-phase bounding box are in space.
@@ -511,7 +536,11 @@ class Station extends THREE.Group {
     for (const gate of section.gates ?? []) gate.indicator.dispose();
     if(solid.id==="thruster") {
       const end=this.ends.find(e=>e.engine===section);
-      if(end) delete end.engine;
+      if(end) {
+        delete end.engine;
+        end.frame.clear().add(...frameTemplate.clone().children);
+        end.frame.updateMatrixWorld(true);
+      }
       return;
     }
     if (external(solid.id)) {
@@ -557,6 +586,10 @@ class Station extends THREE.Group {
     module.rotation.y = anchor.yaw;
     if(id==="thruster") {
       anchor.engine=module;
+      // The adapter replaces the bulging window with a sealed bulkhead.
+      const cap=new THREE.Mesh(new THREE.CircleGeometry(4,96),new THREE.MeshStandardMaterial({color:0x495564,side:THREE.DoubleSide}));
+      cap.rotation.y=Math.PI/2;
+      anchor.frame.clear().add(cap);
       module.scale.x=-(anchor.dir.x||anchor.dir.z);
       this.register(module,id);
     } else if (id === "airlock") {
